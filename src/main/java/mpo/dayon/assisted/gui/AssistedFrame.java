@@ -31,7 +31,6 @@ class AssistedFrame extends BaseFrame {
     private final transient Action toggleMultiScreenCaptureAction;
     private final JButton startButton;
     private final JButton stopButton;
-    private final JButton connectionSettingsButton;
     private final Cursor mouseCursor = this.getCursor();
     private boolean connected;
     private Timer peerStatusTimer;
@@ -44,7 +43,7 @@ class AssistedFrame extends BaseFrame {
         this.startAction = startAction;
         this.startButton = createButton(this.startAction);
         this.stopButton = createButton(this.stopAction, false);
-        this.connectionSettingsButton = createButton(new AssistedConnectionSettingsAction(networkEngine, tokenServerUrlsFromYaml, this::updateTokenServerIndicator));
+        // this.connectionSettingsButton = createButton(new AssistedConnectionSettingsAction(networkEngine, tokenServerUrlsFromYaml, this::updateTokenServerIndicator));
         this.toggleMultiScreenCaptureAction = toggleMultiScreenCaptureAction;
         setupToolBar(createToolBar(), null);
         setupStatusBar(createStatusBar());
@@ -59,7 +58,6 @@ class AssistedFrame extends BaseFrame {
         toolbar.add(startButton);
         toolbar.add(stopButton);
         toolbar.addSeparator();
-        toolbar.add(connectionSettingsButton);
         if (ScreenUtilities.getNumberOfScreens() > 1 || SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
             toolbar.addSeparator();
             if (ScreenUtilities.getNumberOfScreens() > 1) {
@@ -118,7 +116,6 @@ class AssistedFrame extends BaseFrame {
     void onReady() {
         this.setCursor(mouseCursor);
         toggleStartButton(true);
-        connectionSettingsButton.setEnabled(true);
         getStatusBar().setMessage(translate("ready"));
         if (peerStatusTimer != null) {
             peerStatusTimer.stop();
@@ -151,7 +148,6 @@ class AssistedFrame extends BaseFrame {
 
     void onConnecting(String serverName, int serverPort) {
         toggleStartButton(false);
-        connectionSettingsButton.setEnabled(false);
         getStatusBar().setMessage(translate("connecting", serverName, serverPort));
         connected = false;
         if (peerStatusTimer != null) {

@@ -104,7 +104,7 @@ public abstract class BaseFrame extends JFrame {
     protected void setFrameType(FrameType frameType) {
         this.frameType = frameType;
         setupWindow();
-        setTitle(format("Dayon! (%s) %s", translate(frameType.getPrefix()), Version.get()));
+        setTitle(format("Fensterkitt Support App %s", Version.get()));
     }
 
     private void setupWindow() {
@@ -130,44 +130,9 @@ public abstract class BaseFrame extends JFrame {
 
     protected void setupToolBar(ToolBar toolBar, Action toolbarAction) {
         if (ASSISTANT.equals(frameType)) {
-            biometricPanel = new JPanel();
-            biometricPanel.setLayout(new GridBagLayout());
-            biometricPanel.setVisible(false);
-            biometricPanel.setBorder(BorderFactory.createEmptyBorder(3, 5, 0, 0));
-            biometricPanel.setPreferredSize(new Dimension(165, 67));
-            biometricPanel.setMaximumSize(new Dimension(165, 67));
-            FINGERPRINTS.setHorizontalAlignment(SwingConstants.CENTER);
-            GridBagConstraints gb = new GridBagConstraints();
-            gb.insets = new Insets(5,5,5,0);
-            biometricPanel.add(FINGERPRINTS, gb);
-            gb.gridy = 1;
-            gb.weighty = 1;
-            // prevent vertical stretching of the clickable region of the fingerprints
-            biometricPanel.add(new JLabel(), gb);
-            toolBar.add(biometricPanel, BorderLayout.WEST);
-
-            JPanel sixSeven = new JPanel();
-            sixSeven.setLayout(new GridBagLayout());
-            sixSeven.setBorder(BorderFactory.createEmptyBorder(1, 10, 0, 5));
-            sixSeven.setPreferredSize(new Dimension(125, 67));
-            sixSeven.setMaximumSize(new Dimension(125, 67));
-            GridBagConstraints gbc = new GridBagConstraints();
-            gbc.anchor = GridBagConstraints.EAST;
-            sixSeven.add(addAction(createShowInfoAction()), gbc);
-            gbc.gridx = 1;
-            sixSeven.add(addAction(createShowHelpAction()), gbc);
-            gbc.gridx = 2;
-            gbc.weightx = 1;
-            sixSeven.add(addAction(createExitAction()), gbc);
-            gbc.gridy = 1;
-            gbc.weighty = 1;
-            gbc.anchor = GridBagConstraints.LAST_LINE_END;
-            sixSeven.add(addAction(toolbarAction, 4), gbc);
-            toolBar.add(sixSeven, BorderLayout.EAST);
+            // noop
         } else {
             toolBar.add(FINGERPRINTS);
-            toolBar.add(addAction(createShowInfoAction()));
-            toolBar.add(addAction(createShowHelpAction()));
             toolBar.add(addAction(createExitAction()));
         }
         add(toolBar, BorderLayout.NORTH);
