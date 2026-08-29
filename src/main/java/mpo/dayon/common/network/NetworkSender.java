@@ -217,9 +217,6 @@ public class NetworkSender {
         sendWithoutPermit(new NetworkGoodbyeMessage());
     }
 
-    /**
-     * Assisted 2 assistant.
-     */
     public void ping() {
         sendWithoutPermit(new NetworkPingMessage());
     }

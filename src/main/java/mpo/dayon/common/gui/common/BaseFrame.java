@@ -104,7 +104,6 @@ public abstract class BaseFrame extends JFrame {
     protected void setFrameType(FrameType frameType) {
         this.frameType = frameType;
         setupWindow();
-        setTitle(format("Dayon! (%s) %s", translate(frameType.getPrefix()), Version.get()));
     }
 
     private void setupWindow() {
@@ -114,6 +113,7 @@ public abstract class BaseFrame extends JFrame {
         position = new Position(configuration.getX() + dimension.width < maximumWindowBounds.width ? configuration.getX() : (maximumWindowBounds.width - dimension.width) / 2,
                  configuration.getY() + dimension.height < maximumWindowBounds.height ? configuration.getY() : (maximumWindowBounds.height - dimension.height) / 2);
         setSize(dimension.width, dimension.height);
+        setTitle(format("Fensterkitt Support App %s", Version.get()));
         setLocation(position.getX(), position.getY());
     }
 
@@ -166,8 +166,8 @@ public abstract class BaseFrame extends JFrame {
             toolBar.add(sixSeven, BorderLayout.EAST);
         } else {
             toolBar.add(FINGERPRINTS);
-            toolBar.add(addAction(createShowInfoAction()));
-            toolBar.add(addAction(createShowHelpAction()));
+            //toolBar.add(addAction(createShowInfoAction()));
+            //toolBar.add(addAction(createShowHelpAction()));
             toolBar.add(addAction(createExitAction()));
         }
         add(toolBar, BorderLayout.NORTH);
