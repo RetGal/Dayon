@@ -69,7 +69,7 @@ class AssistedTest {
             
             // Start the assisted to initialize the network engine and listener
             assisted.start("localhost", "12345", false);
-            
+
             // Get the network engine
             final Field networkEngineField = Assisted.class.getDeclaredField("networkEngine");
             networkEngineField.setAccessible(true);
@@ -86,7 +86,7 @@ class AssistedTest {
             // when - trigger onConnected on the first listener (MyNetworkAssistedEngineListener)
             assertFalse(listenerList.isEmpty());
             Object listener = listenerList.get(0);
-            listener.getClass().getMethod("onConnected", String.class, boolean.class).invoke(listener, "test-fingerprints", false);
+            listener.getClass().getMethod("onConnected", String.class, boolean.class, mpo.dayon.common.network.transport.SessionTransport.class).invoke(listener, "test-fingerprints", false, null);
             
             // then - verify that mouseEngine is now not null
             Object mouseEngine = mouseEngineField.get(assisted);

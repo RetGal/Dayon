@@ -23,7 +23,6 @@ class NetworkAssistedEngineConfigurationTest {
         assertEquals(preferences.getIntPreference("assisted.network.serverPortNumber", 8080), configuration.getServerPort());
         assertEquals(preferences.getBooleanPreference("assisted.network.autoConnect", false), configuration.isAutoConnect());
         assertEquals(preferences.getStringPreference("assisted.network.tokenServerUrl", Configuration.DEFAULT_TOKEN_SERVER_URL), configuration.getTokenServerUrl());
-        assertNotNull(configuration.getIceTurnServers());
     }
 
     @Test

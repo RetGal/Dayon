@@ -1,6 +1,7 @@
 package mpo.dayon.assisted.network;
 
 import mpo.dayon.common.event.Listener;
+import mpo.dayon.common.network.transport.SessionTransport;
 
 import java.io.IOException;
 
@@ -29,7 +30,7 @@ public interface NetworkAssistedEngineListener extends Listener {
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onConnected(String fingerprints, boolean iceRevertedConnection);
+	void onConnected(String fingerprints, boolean iceRevertedConnection, SessionTransport sessionTransport);
 
 	/**
 	 * Should not block as called from the network receiving thread (!)

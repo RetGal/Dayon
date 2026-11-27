@@ -26,14 +26,9 @@ public final class ErrorHandler {
     public static void warn(final String message) {
 
         if (frame != null) {
-            final JLabel label = new JLabel();
-            final Timer timer = getTimer(label);
-            timer.start();
-
-            label.setText(format("<html>%s<br/>%s<br/>%s</html>", translate("keyboard.error.msg1"),
-                    translate("keyboard.error.msg2", message), translate("keyboard.error.msg3", message)));
-            JOptionPane.showMessageDialog(frame, label, translate("keyboard.error"), JOptionPane.WARNING_MESSAGE);
-
+            final String text = format("<html>%s<br/>%s<br/>%s</html>", translate("keyboard.error.msg1"),
+                    translate("keyboard.error.msg2", message), translate("keyboard.error.msg3", message));
+            showOnEdt(text, translate("keyboard.error"), JOptionPane.WARNING_MESSAGE);
         } else {
             Log.error("Unable to display error message " + message);
         }
@@ -46,18 +41,24 @@ public final class ErrorHandler {
     public static void error(String message, Throwable error){
 
         if (frame != null) {
-            final JLabel label = new JLabel();
-            final Timer timer = getTimer(label);
-            timer.start();
-
-            String errorMessage = error == null ? null : error.getMessage();
-            label.setText(errorMessage);
-            JOptionPane.showMessageDialog(frame, label, message, JOptionPane.ERROR_MESSAGE);
-
+            final String errorMessage = error == null ? null : error.getMessage();
+            showOnEdt(errorMessage, message, JOptionPane.ERROR_MESSAGE);
         } else {
             Log.error("Unable to display error message " + message);
         }
 
+    }
+
+    /**
+     * Displays the dialog on the event dispatcher thread without blocking the caller (which may be a worker thread)
+     */
+    private static void showOnEdt(String text, String title, int messageType) {
+        final JFrame owner = frame;
+        SwingUtilities.invokeLater(() -> {
+            final JLabel label = new JLabel(text);
+            getTimer(label).start();
+            JOptionPane.showMessageDialog(owner, label, title, messageType);
+        });
     }
 
     private static Timer getTimer(JLabel label) {

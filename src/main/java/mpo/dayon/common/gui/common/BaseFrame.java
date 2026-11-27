@@ -11,9 +11,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.CompletableFuture;
-
+import java.util.regex.Matcher;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -26,6 +28,7 @@ import mpo.dayon.common.gui.statusbar.StatusBar;
 import mpo.dayon.common.gui.toolbar.ToolBar;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.SdpUtils;
+import mpo.dayon.common.preference.Preferences;
 import mpo.dayon.common.version.Version;
 
 import static java.awt.GridBagConstraints.HORIZONTAL;
@@ -40,8 +43,7 @@ import static mpo.dayon.common.gui.common.ImageNames.FINGERPRINT;
 import static mpo.dayon.common.gui.common.ImageUtilities.getOrCreateIcon;
 import static mpo.dayon.common.gui.toolbar.ToolBar.*;
 import static mpo.dayon.common.log.LogAppender.cleanup;
-import static mpo.dayon.common.network.NetworkEngine.USER_AGENT;
-import static mpo.dayon.common.network.NetworkEngine.manageRouterPorts;
+import static mpo.dayon.common.network.NetworkEngine.*;
 import static mpo.dayon.common.utils.SystemUtilities.*;
 
 public abstract class BaseFrame extends JFrame {
@@ -71,6 +73,8 @@ public abstract class BaseFrame extends JFrame {
     private static final String CUSTOM = "custom";
 
     private static final JLabel FINGERPRINTS = new JLabel();
+
+    private static final Font TITLE_FONT = new Font("Sans Serif", Font.BOLD, 14);
 
     private JPanel biometricPanel;
 
@@ -196,17 +200,16 @@ public abstract class BaseFrame extends JFrame {
 
     protected void setupStatusBar(StatusBar statusBar) {
         statusBar.setTokenserverIndicator(getCurrentTokenServer().isBlank() && tokenServerUrlsFromYaml.length == 0);
-        Timer statusBarTimer;
         statusBar.add(Box.createHorizontalStrut(10));
         add(statusBar, BorderLayout.SOUTH);
         this.statusBar = statusBar;
+        updateStatusBarIndicators();
+        new Timer(3000, e -> updateStatusBarIndicators()).start();
+    }
+
+    private void updateStatusBarIndicators() {
         updateInputLocale();
         updateCapsLockState();
-        statusBarTimer = new Timer(3000, e -> {
-            updateInputLocale();
-            updateCapsLockState();
-        });
-        statusBarTimer.start();
     }
 
     private JButton addAction(Action action) {
@@ -297,30 +300,33 @@ public abstract class BaseFrame extends JFrame {
         button.setSelected(false);
     }
 
-    private Action createExitAction() {
-        final Action exit = new AbstractAction() {
+    private static Action createAction(String tooltipKey, String iconName, Runnable onAction) {
+        final Action action = new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent ev) {
-                doExit();
+                onAction.run();
             }
         };
-        exit.putValue(Action.SHORT_DESCRIPTION, translate("exit.dayon"));
-        exit.putValue(Action.SMALL_ICON, getOrCreateIcon(ImageNames.EXIT));
-        return exit;
+        action.putValue(Action.SHORT_DESCRIPTION, translate(tooltipKey));
+        action.putValue(Action.SMALL_ICON, getOrCreateIcon(iconName));
+        return action;
+    }
+
+    private Action createExitAction() {
+        return createAction("exit.dayon", ImageNames.EXIT, this::doExit);
     }
 
     private Action createShowInfoAction() {
-        JLabel latestVersion = new JLabel();
-        final Action showSystemInfo = new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent ev) {
-                invokeLater(() -> showSystemInfoDialog(latestVersion));
-            }
-        };
-        showSystemInfo.putValue(Action.SHORT_DESCRIPTION, translate("system.info.show"));
-        showSystemInfo.putValue(Action.SMALL_ICON, getOrCreateIcon(ImageNames.INFO));
+        final JLabel latestVersion = new JLabel();
+        final Action showSystemInfo = createAction("system.info.show", ImageNames.INFO,
+                () -> invokeLater(() -> showSystemInfoDialog(latestVersion)));
         new LatestVersionLabelUpdater(latestVersion).execute();
         return showSystemInfo;
+    }
+
+    private Action createShowHelpAction() {
+        return createAction("help", ImageNames.HELP,
+                () -> browse(getQuickStartURI(translate("quickstart.html"), frameType.getPrefix())));
     }
 
     private void showSystemInfoDialog(JLabel latestVersion) {
@@ -337,17 +343,11 @@ public abstract class BaseFrame extends JFrame {
         panel.setLayout(new BoxLayout(panel, BoxLayout.PAGE_AXIS));
         panel.setPreferredSize(new Dimension(500, 300));
 
-        final JLabel info = createLinkLabel(composeLabelHtml("Dayon!", translate("synopsys")), HTTP_HOME, marginLeft);
-        final JLabel version = createLinkLabel(
-                composeLabelHtmlWithBuildNumber(translate("version.installed"), Version.get().toString(), getBuildNumber()),
+        final JLabel info = makeLink(new JLabel(composeLabelHtml("Dayon!", translate("synopsys"))), HTTP_HOME, marginLeft);
+        final JLabel version = makeLink(new JLabel(
+                composeLabelHtmlWithBuildNumber(translate("version.installed"), Version.get().toString(), getBuildNumber())),
                 Version.RELEASE_LOCATION + Version.get(), marginLeft);
-        latestVersion.setAlignmentX(Component.LEFT_ALIGNMENT);
-        latestVersion.setBorder(marginLeft);
-        latestVersion.addMouseListener(new UrlMouseAdapter(Version.RELEASE_LOCATION + Version.get().getLatestRelease()));
-        latestVersion.setCursor(handCursor);
-
-        final JScrollPane sysProps = createSystemPropertiesScrollPane();
-        final JPanel buttonsPanel = createInfoButtonsPanel();
+        makeLink(latestVersion, Version.RELEASE_LOCATION + Version.get().getLatestRelease(), marginLeft);
 
         panel.add(Box.createVerticalStrut(10));
         panel.add(info);
@@ -356,14 +356,13 @@ public abstract class BaseFrame extends JFrame {
         panel.add(Box.createVerticalStrut(5));
         panel.add(latestVersion);
         panel.add(Box.createVerticalStrut(5));
-        panel.add(sysProps);
+        panel.add(createSystemPropertiesScrollPane());
         panel.add(Box.createVerticalStrut(5));
-        panel.add(buttonsPanel);
+        panel.add(createInfoButtonsPanel());
         return panel;
     }
 
-    private JLabel createLinkLabel(String labelHtml, String url, EmptyBorder marginLeft) {
-        JLabel label = new JLabel(labelHtml);
+    private JLabel makeLink(JLabel label, String url, EmptyBorder marginLeft) {
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
         label.setBorder(marginLeft);
         label.addMouseListener(new UrlMouseAdapter(url));
@@ -381,22 +380,19 @@ public abstract class BaseFrame extends JFrame {
     }
 
     private static JPanel createInfoButtonsPanel() {
-        final JButton support = new JButton(translate("support"));
-        support.addMouseListener(new UrlMouseAdapter(HTTP_SUPPORT));
-        final JButton feedback = new JButton(translate("feedback"));
-        feedback.addMouseListener(new UrlMouseAdapter(HTTP_FEEDBACK));
-        final JButton privacy = new JButton(translate("privacy"));
-        privacy.addMouseListener(new UrlMouseAdapter(HTTP_PRIVACY));
-        final JButton license = new JButton(translate("license"));
-        license.addMouseListener(new UrlMouseAdapter(HTTP_LICENSE));
-        final JPanel buttonsPanel = new JPanel();
-        buttonsPanel.setLayout(new GridLayout(1, 4));
+        final JPanel buttonsPanel = new JPanel(new GridLayout(1, 4));
         buttonsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        buttonsPanel.add(support);
-        buttonsPanel.add(feedback);
-        buttonsPanel.add(privacy);
-        buttonsPanel.add(license);
+        buttonsPanel.add(createUrlButton("support", HTTP_SUPPORT));
+        buttonsPanel.add(createUrlButton("feedback", HTTP_FEEDBACK));
+        buttonsPanel.add(createUrlButton("privacy", HTTP_PRIVACY));
+        buttonsPanel.add(createUrlButton("license", HTTP_LICENSE));
         return buttonsPanel;
+    }
+
+    private static JButton createUrlButton(String labelKey, String url) {
+        final JButton button = new JButton(translate(labelKey));
+        button.addMouseListener(new UrlMouseAdapter(url));
+        return button;
     }
 
     protected Action createAssistedConnectionSettingsAction(NetworkAssistedEngine networkEngine) {
@@ -421,13 +417,17 @@ public abstract class BaseFrame extends JFrame {
                 CompletableFuture<Boolean> upnpActive = ASSISTED.equals(frameType) ? networkAssistedEngine.isUpnpEnabled() : networkAssistantEngine.isUpnpEnabled();
 
                 JPanel panel = createPanel(addressTextField, portNumberTextField, autoConnectCheckBox, tokenRadioGroup, customTokenTextField, customTokenServersSelection, upnpActive);
+                final List<JTextField> turnServerFields = ASSISTANT.equals(frameType)
+                        ? addTurnServerPanel(panel)
+                        : List.of();
+
                 final boolean ok = DialogFactory.showOkCancel(networkFrame, translate("connection.network"), panel, true,
-                        () -> validateInputFields(addressTextField, portNumberTextField, tokenRadioGroup, customTokenTextField, customTokenServersSelection));
+                        () -> validateInputFields(addressTextField, portNumberTextField, tokenRadioGroup, customTokenTextField, customTokenServersSelection, turnServerFields));
 
                 if (ok) {
                     String newTokenServerUrl = getSelectedTokenServerUrl(tokenRadioGroup, customTokenTextField, customTokenServersSelection);
                     statusBar.setTokenserverIndicator(newTokenServerUrl.isBlank() && tokenServerUrlsFromYaml.length == 0);
-                    applyNetworkConfiguration(addressTextField, portNumberTextField, autoConnectCheckBox, newTokenServerUrl, networkAssistantEngine, networkAssistedEngine);
+                    applyNetworkConfiguration(addressTextField, portNumberTextField, autoConnectCheckBox, newTokenServerUrl, turnServerFields, networkAssistantEngine, networkAssistedEngine);
                 }
             }
         };
@@ -437,11 +437,11 @@ public abstract class BaseFrame extends JFrame {
     }
 
     private void applyNetworkConfiguration(JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox,
-                                         String newTokenServerUrl, NetworkAssistantEngine networkAssistantEngine, NetworkAssistedEngine networkAssistedEngine) {
+                                         String newTokenServerUrl, List<JTextField> turnServerFields, NetworkAssistantEngine networkAssistantEngine, NetworkAssistedEngine networkAssistedEngine) {
         if (ASSISTED.equals(frameType)) {
             updateAssistedNetworkConfiguration(addressTextField, portNumberTextField, autoConnectCheckBox, newTokenServerUrl, networkAssistedEngine);
         } else {
-            updateAssistantNetworkConfiguration(portNumberTextField, newTokenServerUrl, autoConnectCheckBox, networkAssistantEngine);
+            updateAssistantNetworkConfiguration(portNumberTextField, newTokenServerUrl, autoConnectCheckBox, turnServerFields, networkAssistantEngine);
         }
     }
 
@@ -449,8 +449,7 @@ public abstract class BaseFrame extends JFrame {
         if (customTokenServersSelection.getItemCount() > 1) {
             return customTokenServersSelection.getSelectedItem().toString();
         }
-        String selectedValue = tokenRadioGroup.getSelection() == null ? null : tokenRadioGroup.getSelection().getActionCommand();
-        if (CUSTOM.equals(selectedValue) && isValidUrl(customTokenTextField.getText().trim())) {
+        if (isCustomTokenServerSelected(tokenRadioGroup) && isValidUrl(customTokenTextField.getText().trim())) {
             return customTokenTextField.getText();
         }
         return "";
@@ -458,19 +457,23 @@ public abstract class BaseFrame extends JFrame {
 
     private JPanel createPanel(JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox, ButtonGroup tokenRadioGroup,
                               JTextField customTokenTextField, JComboBox<String> customTokenServersSelection, CompletableFuture<Boolean> upnpActive) {
-        final Font titleFont = new Font("Sans Serif", Font.BOLD, 14);
         final JPanel panel = new JPanel(new GridBagLayout());
-        int gridy = 0;
-        String currentTokenServer = getCurrentTokenServer();
-        if (ASSISTED.equals(frameType)) {
-            gridy = addAssistedConfiguration(panel, gridy, titleFont, addressTextField, portNumberTextField, autoConnectCheckBox);
-        } else {
-            gridy = addAssistantConfiguration(panel, gridy, titleFont, portNumberTextField, autoConnectCheckBox, upnpActive);
-        }
+        final String currentTokenServer = getCurrentTokenServer();
+        final int gridy = ASSISTED.equals(frameType)
+                ? addAssistedConfiguration(panel, 0, addressTextField, portNumberTextField, autoConnectCheckBox)
+                : addAssistantConfiguration(panel, 0, portNumberTextField, autoConnectCheckBox, upnpActive);
         if (customTokenServersSelection.getItemCount() > 1) {
-            return addPreconfiguredTokenServerPanel(panel, gridy, titleFont, customTokenServersSelection);
+            addPreconfiguredTokenServerPanel(panel, gridy, customTokenServersSelection);
+        } else {
+            addTokenServerSelectionPanel(panel, gridy, tokenRadioGroup, customTokenTextField, currentTokenServer);
         }
-        return addTokenServerSelectionPanel(panel, gridy, titleFont, tokenRadioGroup, customTokenTextField, currentTokenServer);
+        return panel;
+    }
+
+    private static void addTitle(JPanel panel, String key, int gridy) {
+        final JLabel title = new JLabel(toUpperFirst(translate(key)));
+        title.setFont(TITLE_FONT);
+        panel.add(title, createGridBagConstraints(gridy));
     }
 
     private String getCurrentTokenServer() {
@@ -480,13 +483,11 @@ public abstract class BaseFrame extends JFrame {
         return new NetworkAssistantEngineConfiguration().getTokenServerUrl();
     }
 
-    private static int addAssistedConfiguration(JPanel panel, int gridy, Font titleFont, JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox) {
+    private static int addAssistedConfiguration(JPanel panel, int gridy, JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox) {
         final NetworkAssistedEngineConfiguration networkConfiguration = new NetworkAssistedEngineConfiguration();
-        JLabel hostLabel = new JLabel(toUpperFirst(translate("assistant")));
-        hostLabel.setFont(titleFont);
-        panel.add(hostLabel, createGridBagConstraints(gridy++));
+        addTitle(panel, "assistant", gridy++);
 
-        JPanel assistantPanel = new JPanel(new GridLayout(4, 2, 10, 0));
+        JPanel assistantPanel = new JPanel(new GridLayout(4, 2, 10, 5));
         assistantPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         addressTextField.setText(networkConfiguration.getServerName());
         portNumberTextField.setText(format("%d", networkConfiguration.getServerPort()));
@@ -502,21 +503,19 @@ public abstract class BaseFrame extends JFrame {
         return gridy;
     }
 
-    private static int addAssistantConfiguration(JPanel panel, int gridy, Font titleFont, JTextField portNumberTextField, JCheckBox autoConnectCheckBox, CompletableFuture<Boolean> upnpActive) {
+    private static int addAssistantConfiguration(JPanel panel, int gridy, JTextField portNumberTextField, JCheckBox autoConnectCheckBox, CompletableFuture<Boolean> upnpActive) {
         final NetworkAssistantEngineConfiguration networkConfiguration = new NetworkAssistantEngineConfiguration();
-        JLabel hostLabel = new JLabel(toUpperFirst(translate("host")));
-        hostLabel.setFont(titleFont);
-        panel.add(hostLabel, createGridBagConstraints(gridy++));
+        addTitle(panel, "host", gridy++);
 
-        JPanel upnpPanel = new JPanel(new GridLayout(1, 1, 10, 0));
+        JPanel upnpPanel = new JPanel(new GridLayout(1, 1, 10, 5));
         upnpPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        JLabel upnpStatus = new JLabel(format("<html>%s<br>%s</html>",
+        JLabel upnpStatus = new JLabel(format("%s %s",
                 format(translate(format("connection.settings.upnp.%s", upnpActive.join())), UPnP.getDefaultGatewayIP()),
                 translate(format("connection.settings.portforward.%s", upnpActive.join()))));
         upnpPanel.add(upnpStatus);
         panel.add(upnpPanel, createGridBagConstraints(gridy++));
 
-        JPanel portPanel = new JPanel(new GridLayout(2, 2, 10, 0));
+        JPanel portPanel = new JPanel(new GridLayout(2, 2, 10, 5));
         portPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 20, 0));
         portNumberTextField.setText(format("%d", networkConfiguration.getPort()));
         autoConnectCheckBox.setSelected(networkConfiguration.isAutoAccept());
@@ -531,35 +530,24 @@ public abstract class BaseFrame extends JFrame {
         return gridy;
     }
 
-    private static JPanel addPreconfiguredTokenServerPanel(JPanel panel, int gridy, Font titleFont, JComboBox<String> customTokenServersSelection) {
-        JLabel tokenServerLbl = new JLabel(toUpperFirst(translate("token.server")));
-        tokenServerLbl.setFont(titleFont);
-        panel.add(tokenServerLbl, createGridBagConstraints(gridy++));
-        if (customTokenServersSelection.getItemCount() > 1) {
-            JPanel tokenPanel = new JPanel(new GridLayout(1, 2, 10, 0));
-            tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
-            tokenPanel.add(new JLabel(translate("token.custom.server")));
-            customTokenServersSelection.setFont(new Font("Sans Serif", Font.PLAIN, 13));
-            customTokenServersSelection.setSelectedItem(System.getProperty("dayon.tokenserver.url", ""));
-            tokenPanel.add(customTokenServersSelection);
-            panel.add(tokenPanel, createGridBagConstraints(gridy));
-        } else {
-            JPanel tokenPanel = new JPanel(new GridLayout(1, 1, 10, 0));
-            tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
-            tokenPanel.add(new JLabel(translate("token.server.preconfigured")));
-            panel.add(tokenPanel, createGridBagConstraints(gridy));
-        }
-        return panel;
+    // only called when more than one preconfigured token server is available
+    private static void addPreconfiguredTokenServerPanel(JPanel panel, int gridy, JComboBox<String> customTokenServersSelection) {
+        addTitle(panel, "token.server", gridy++);
+        JPanel tokenPanel = new JPanel(new GridLayout(1, 2, 10, 5));
+        tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+        tokenPanel.add(new JLabel(translate("token.custom.server")));
+        customTokenServersSelection.setFont(new Font("Sans Serif", Font.PLAIN, 13));
+        customTokenServersSelection.setSelectedItem(System.getProperty("dayon.tokenserver.url", ""));
+        tokenPanel.add(customTokenServersSelection);
+        panel.add(tokenPanel, createGridBagConstraints(gridy));
     }
 
-    private static JPanel addTokenServerSelectionPanel(JPanel panel, int gridy, Font titleFont, ButtonGroup tokenRadioGroup,
-                                                       JTextField customTokenTextField, String currentTokenServer) {
-        JLabel tokenServerLbl = new JLabel(toUpperFirst(translate("token.server")));
-        tokenServerLbl.setFont(titleFont);
-        panel.add(tokenServerLbl, createGridBagConstraints(gridy++));
+    private static void addTokenServerSelectionPanel(JPanel panel, int gridy, ButtonGroup tokenRadioGroup,
+                                                     JTextField customTokenTextField, String currentTokenServer) {
+        addTitle(panel, "token.server", gridy++);
 
-        JPanel tokenPanel = new JPanel(new GridLayout(2, 2, 10, 0));
-        tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+        JPanel tokenPanel = new JPanel(new GridLayout(2, 2, 10, 5));
+        tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 20, 0));
 
         JRadioButton defaultTokenRadio = new JRadioButton(translate("token.default.server"));
         defaultTokenRadio.setActionCommand("default");
@@ -596,14 +584,37 @@ public abstract class BaseFrame extends JFrame {
         tokenPanel.add(customTokenRadio);
         tokenPanel.add(customTokenTextField);
         panel.add(tokenPanel, createGridBagConstraints(gridy));
-        return panel;
+    }
+
+    private static List<JTextField> addTurnServerPanel(JPanel panel) {
+        addTitle(panel, "connection.settings.turn.servers", 10);
+        final String[] servers = Preferences.getPreferences()
+                .getStringPreference("assistant.network.turnServers", "")
+                .split(",", -1);
+        final JTextField firstServerField = new JTextField(servers[0].trim(), 50);
+        final JTextField secondServerField = new JTextField(servers.length > 1 ? servers[1].trim() : "", 50);
+        final List<JTextField> turnServerFields = Arrays.asList(firstServerField, secondServerField);
+
+        final JPanel turnServerPanel = new JPanel(new GridLayout(2, 1, 0, 5));
+        turnServerPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+        turnServerFields.forEach(turnServerPanel::add);
+        panel.add(turnServerPanel, createGridBagConstraints(12));
+        return turnServerFields;
+    }
+
+    private static String getTurnServerList(List<JTextField> turnServerFields) {
+        return turnServerFields.stream()
+            .map(field -> field.getText().trim())
+            .filter(server -> !server.isEmpty())
+            .distinct()
+            .collect(java.util.stream.Collectors.joining(","));
     }
 
     private static String toUpperFirst(String text) {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    private String validateInputFields(JTextField addressTextField, JTextField portNumberTextField, ButtonGroup tokenRadioGroup, JTextField customTokenTextField, JComboBox<String> customTokenServersSelection) {
+    private String validateInputFields(JTextField addressTextField, JTextField portNumberTextField, ButtonGroup tokenRadioGroup, JTextField customTokenTextField, JComboBox<String> customTokenServersSelection, List<JTextField> turnServerFields) {
         String addressError = validateAddressText(addressTextField);
         if (addressError != null) {
             return addressError;
@@ -617,6 +628,15 @@ public abstract class BaseFrame extends JFrame {
         }
         if (customTokenServersSelection.getItemCount() > 1) {
             return validateCustomTokenServer(customTokenServersSelection.getSelectedItem().toString());
+        }
+        for (JTextField turnServerTextField : turnServerFields) {
+            if (!turnServerTextField.getText().isBlank()) {
+                String turnServerError = validateTurnServerFormat(turnServerTextField);
+                if (turnServerError != null) {
+                    turnServerTextField.requestFocusInWindow();
+                    return turnServerError;
+                }
+            }
         }
         return null;
     }
@@ -644,6 +664,14 @@ public abstract class BaseFrame extends JFrame {
             return translate("connection.settings.invalidPortNumber");
         }
         return null;
+    }
+
+    private static String validateTurnServerFormat(JTextField turnServerTextField) {
+        final Matcher m = TURN_ENTRY_REGEX.matcher(turnServerTextField.getText());
+        if (m.matches()) {
+            return null;
+        }
+        return translate("connection.settings.turn.server.invalid");
     }
 
     private static boolean isCustomTokenServerSelected(ButtonGroup tokenRadioGroup) {
@@ -684,10 +712,10 @@ public abstract class BaseFrame extends JFrame {
         }
     }
 
-    private static void updateAssistantNetworkConfiguration(JTextField portNumberTextField, String newTokenServerUrl, JCheckBox autoConnectCheckBox, NetworkAssistantEngine networkEngine) {
+    private static void updateAssistantNetworkConfiguration(JTextField portNumberTextField, String newTokenServerUrl, JCheckBox autoConnectCheckBox, List<JTextField> turnServerFields, NetworkAssistantEngine networkEngine) {
         final NetworkAssistantEngineConfiguration oldConfig = new NetworkAssistantEngineConfiguration();
         final NetworkAssistantEngineConfiguration newConfig = new NetworkAssistantEngineConfiguration(
-                Integer.parseInt(portNumberTextField.getText()), newTokenServerUrl, autoConnectCheckBox.isSelected());
+                Integer.parseInt(portNumberTextField.getText()), newTokenServerUrl, autoConnectCheckBox.isSelected(), getTurnServerList(turnServerFields));
 
         if (!newConfig.equals(oldConfig)) {
             manageRouterPorts(oldConfig.getPort(), newConfig.getPort(), null);
@@ -743,13 +771,16 @@ public abstract class BaseFrame extends JFrame {
     }
 
     private void onSizeUpdated(int width, int height) {
-        this.dimension.setSize(width, height);
-        configuration = new FrameConfiguration(position, dimension);
-        configuration.persist(frameType);
+        dimension.setSize(width, height);
+        persistConfiguration();
     }
 
     private void onLocationUpdated(int x, int y) {
-        this.position = new Position(x, y);
+        position = new Position(x, y);
+        persistConfiguration();
+    }
+
+    private void persistConfiguration() {
         configuration = new FrameConfiguration(position, dimension);
         configuration.persist(frameType);
     }
@@ -765,18 +796,6 @@ public abstract class BaseFrame extends JFrame {
         return format("<html>%s : <a href=''>%s</a> (build %s)</html>", label, url, buildNumber);
     }
 
-    private Action createShowHelpAction() {
-        final Action showHelp = new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent ev) {
-                browse(getQuickStartURI(translate("quickstart.html"), frameType.getPrefix()));
-            }
-        };
-        showHelp.putValue(Action.SHORT_DESCRIPTION, translate("help"));
-        showHelp.putValue(Action.SMALL_ICON, getOrCreateIcon(ImageNames.HELP));
-        return showHelp;
-    }
-
     protected static void browse(String url) {
         try {
             browse(new URI(url));
@@ -787,17 +806,15 @@ public abstract class BaseFrame extends JFrame {
 
     private static void browse(URI uri) {
         try {
+            final String url = uri.toString();
             if (isSnapped()) {
-                new ProcessBuilder(getSnapBrowserCommand(), uri.toString()).start();
+                new ProcessBuilder(getSnapBrowserCommand(), url).start();
+            } else if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                Desktop.getDesktop().browse(uri);
+            } else if (isFlat()) {
+                new ProcessBuilder(FLATPAK_BROWSER, url).start();
             } else {
-                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                    Desktop.getDesktop().browse(uri);
-                } else if (isFlat()) {
-                    new ProcessBuilder(FLATPAK_BROWSER, uri.toString()).start();
-                } else {
-                    final String URL = uri.toString();
-                    new ProcessBuilder("/bin/sh", "-c", String.format("xdg-open %s || sensible-browser %s || x-www-browser %s || open %s", URL, URL, URL, URL)).start();
-                }
+                new ProcessBuilder("/bin/sh", "-c", format("xdg-open %1$s || sensible-browser %1$s || x-www-browser %1$s || open %1$s", url)).start();
             }
         } catch (IOException ex) {
             Log.warn(ex.getMessage());

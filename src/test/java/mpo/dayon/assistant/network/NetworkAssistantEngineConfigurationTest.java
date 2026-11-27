@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class NetworkAssistantEngineConfigurationTest {
 
     private static final String TOKEN_SERVER_URL = "https://example.com/dayon/";
+    private static final String TURN_SERVER = "free.expressturn.com:3478";
 
     @Test
     void defaultConfigurationTakesTheValuesFromThePreferences() {
@@ -22,13 +23,14 @@ class NetworkAssistantEngineConfigurationTest {
         assertEquals(preferences.getIntPreference("assistant.network.portNumber", 8080), configuration.getPort());
         assertEquals(preferences.getStringPreference("assistant.network.tokenServerUrl", Configuration.DEFAULT_TOKEN_SERVER_URL), configuration.getTokenServerUrl());
         assertEquals(preferences.getBooleanPreference("assistant.network.autoAccept", false), configuration.isAutoAccept());
+        assertEquals(preferences.getStringPreference("assistant.network.turnServers", ""), configuration.getIceTurnServers());
         assertNotNull(configuration.getIceTurnServers());
     }
 
     @Test
     void explicitConfigurationHoldsTheValues() {
         // given, when
-        final NetworkAssistantEngineConfiguration configuration = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true);
+        final NetworkAssistantEngineConfiguration configuration = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true, "");
 
         // then
         assertEquals(9090, configuration.getPort());
@@ -41,7 +43,7 @@ class NetworkAssistantEngineConfigurationTest {
     @Test
     void peerFlagsCanBeChanged() {
         // given
-        final NetworkAssistantEngineConfiguration configuration = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, false);
+        final NetworkAssistantEngineConfiguration configuration = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, false, "");
 
         // when
         configuration.setMonochromePeer(true);
@@ -50,22 +52,22 @@ class NetworkAssistantEngineConfigurationTest {
         // then
         assertTrue(configuration.isMonochromePeer());
         assertFalse(configuration.isTerminablePeer());
-        assertEquals(configuration, new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, false), "the peer flags are not part of the identity");
+        assertEquals(configuration, new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, false, ""), "the peer flags are not part of the identity");
     }
 
     @Test
     void equalsAndHashCode() {
         // given
-        final NetworkAssistantEngineConfiguration first = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true);
-        final NetworkAssistantEngineConfiguration second = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true);
+        final NetworkAssistantEngineConfiguration first = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true, TURN_SERVER);
+        final NetworkAssistantEngineConfiguration second = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true, TURN_SERVER);
 
         // when, then
         assertNotNull(first);
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
-        assertNotEquals(new NetworkAssistantEngineConfiguration(9091, TOKEN_SERVER_URL, true), first);
-        assertNotEquals(new NetworkAssistantEngineConfiguration(9090, "https://other.example.com", true), first);
-        assertNotEquals(new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, false), first);
+        assertNotEquals(new NetworkAssistantEngineConfiguration(9091, TOKEN_SERVER_URL, true, TURN_SERVER), first);
+        assertNotEquals(new NetworkAssistantEngineConfiguration(9090, "https://other.example.com", true, TURN_SERVER), first);
+        assertNotEquals(new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, false, TURN_SERVER), first);
         assertNotEquals(new Object(), first);
     }
 
@@ -73,7 +75,7 @@ class NetworkAssistantEngineConfigurationTest {
     void persistAndReload() {
         // given
         final NetworkAssistantEngineConfiguration original = new NetworkAssistantEngineConfiguration();
-        final NetworkAssistantEngineConfiguration configuration = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true);
+        final NetworkAssistantEngineConfiguration configuration = new NetworkAssistantEngineConfiguration(9090, TOKEN_SERVER_URL, true, TURN_SERVER);
 
         try {
             // when
@@ -84,6 +86,7 @@ class NetworkAssistantEngineConfigurationTest {
             assertEquals(9090, reloaded.getPort());
             assertEquals(TOKEN_SERVER_URL, reloaded.getTokenServerUrl());
             assertTrue(reloaded.isAutoAccept());
+            assertEquals(TURN_SERVER, reloaded.getIceTurnServers());
         } finally {
             original.persist();
         }

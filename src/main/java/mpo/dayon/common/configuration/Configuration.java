@@ -8,7 +8,7 @@ public abstract class Configuration {
 	}
 
 	public final void persist() {
-		persist(false);
+		persist(true);
 	}
 
 	/**
