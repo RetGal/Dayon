@@ -21,6 +21,7 @@ import mpo.dayon.common.network.ClipboardDispatcher;
 import mpo.dayon.common.network.NetworkEngine;
 import mpo.dayon.common.network.Token;
 import mpo.dayon.common.network.message.*;
+import mpo.dayon.common.network.transport.SessionTransport;
 
 import javax.swing.*;
 import java.awt.*;
@@ -546,8 +547,8 @@ public class Assisted implements Subscriber, ClipboardOwner {
         }
 
         @Override
-        public void onConnected(String fingerprints, boolean isRevertedConnection) {
-            frame.onConnected(fingerprints, isRevertedConnection);
+        public void onConnected(String fingerprints, boolean isRevertedConnection, SessionTransport sessionTransport) {
+            frame.onConnected(fingerprints, isRevertedConnection, sessionTransport);
             // reset capture state before allowing the compressor to accept captures again.
             if (captureEngine != null) {
                 captureEngine.reconfigure(captureEngineConfiguration);

@@ -9,6 +9,8 @@ import mpo.dayon.common.gui.common.ImageUtilities;
 import mpo.dayon.common.gui.statusbar.StatusBar;
 import mpo.dayon.common.gui.toolbar.ToolBar;
 import mpo.dayon.common.log.Log;
+import mpo.dayon.common.network.transport.SessionTransport;
+import mpo.dayon.common.network.transport.ice.IceSessionTransport;
 import mpo.dayon.common.utils.SystemUtilities;
 
 import javax.swing.*;
@@ -158,11 +160,11 @@ class AssistedFrame extends BaseFrame {
         peerStatusTimer.start();
     }
 
-    void onConnected(String fingerprints, boolean isRevertedConnection) {
+    void onConnected(String fingerprints, boolean isRevertedConnection, SessionTransport sessionTransport) {
         // if reverted connection -> peer status red else green
         if (peerStatusTimer != null) {
             peerStatusTimer.stop();
-            getStatusBar().setPeerStateIndicator(isRevertedConnection ? Color.red : Color.green);
+            getStatusBar().setPeerStateIndicator(getPeerColor(isRevertedConnection, sessionTransport));
         }
         this.setCursor(mouseCursor);
         enableStopButton();
@@ -170,6 +172,16 @@ class AssistedFrame extends BaseFrame {
         setFingerprints(fingerprints);
         getStatusBar().setMessage(translate("connected"));
         connected = true;
+    }
+
+    private static Color getPeerColor(boolean isRevertedConnection, SessionTransport sessionTransport) {
+        if (isRevertedConnection) {
+            return Color.red;
+        }
+        if (sessionTransport instanceof IceSessionTransport) {
+            return sessionTransport.isRelayed() ? Color.yellow : Color.orange;
+        }
+        return Color.green;
     }
 
     void onHostNotFound(String serverName) {

@@ -25,7 +25,9 @@ public abstract class RunnableEx implements Runnable {
 			Thread.currentThread().interrupt();
 		} catch (IOException ex) {
 			Log.error(ex.getMessage());
-            ErrorHandler.error("An I/O error occurred", ex);
+			if (!Thread.currentThread().isInterrupted()) {
+				ErrorHandler.error("An I/O error occurred", ex);
+			}
 		} catch (Exception ex) {
 			FatalErrorHandler.bye("The [" + Thread.currentThread().getName() + "] thread is dead!", ex);
 		}

@@ -25,6 +25,8 @@ public final class SystemUtilities {
 
     public static final String JAVA_CLASS_PATH = "java.class.path";
     public static final String FLATPAK_BROWSER = "/app/bin/dayon.browser";
+    // TURN server entry: host:port[:user[:pass]] or [ipv6]:port[:user[:pass]]
+    public static final Pattern TURN_ENTRY_REGEX = Pattern.compile("^(?:\\[([^\\]]+)]|([^:\\[\\]]+)):(\\d{1,5})(?::([^:]*)(?::(.*))?)?$");
     private static final String JAVA_VENDOR = "java.vendor";
     private static final Pattern FQ_HOSTNAME_REGEX = Pattern.compile("^([a-zA-Z\\d][a-zA-Z\\d\\-]{0,61}[a-zA-Z\\d]\\.)*[a-zA-Z]{2,}$");
     // allows unicode letters/digits, 1-15 characters, but not purely numeric

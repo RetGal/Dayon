@@ -18,7 +18,7 @@ class NetworkAssistantEngineTest {
         engine = new NetworkAssistantEngine(null, null, null);
         listener = mock(NetworkAssistantEngineListener.class);
         engine.addListener(listener);
-        engine.configure(new NetworkAssistantEngineConfiguration(portNumber, "", false));
+        engine.configure(new NetworkAssistantEngineConfiguration(portNumber, "", false, ""));
     }
 
     @AfterEach

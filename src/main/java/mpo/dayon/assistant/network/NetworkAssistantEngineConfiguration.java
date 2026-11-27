@@ -14,7 +14,7 @@ public class NetworkAssistantEngineConfiguration extends Configuration {
 
 	private static final String PREF_AUTO_ACCEPT = "assistant.network.autoAccept";
 
-	private static final String PREF_ICE_TURN_SERVERS = "ice.turn.servers";
+	private static final String PREF_ICE_TURN_SERVERS = "assistant.network.turnServers";
 
 	private final int port;
 
@@ -39,11 +39,11 @@ public class NetworkAssistantEngineConfiguration extends Configuration {
 		iceTurnServers = prefs.getStringPreference(PREF_ICE_TURN_SERVERS, "");
 	}
 
-	public NetworkAssistantEngineConfiguration(int port, String tokenServerUrl, boolean autoAccept) {
+	public NetworkAssistantEngineConfiguration(int port, String tokenServerUrl, boolean autoAccept, String iceTurnServers) {
 		this.port = port;
 		this.tokenServerUrl = tokenServerUrl;
 		this.autoAccept = autoAccept;
-		iceTurnServers = Preferences.getPreferences().getStringPreference(PREF_ICE_TURN_SERVERS, "");
+		this.iceTurnServers = iceTurnServers;
 	}
 
 	public int getPort() {
@@ -113,6 +113,7 @@ public class NetworkAssistantEngineConfiguration extends Configuration {
 		if (clear) // migration support (!)
 		{
 			props.clear("assistantPortNumber");
+			props.clear("ice.turn.servers");
 		}
 		Preferences.getPreferences().update(props); // atomic (!)
 	}

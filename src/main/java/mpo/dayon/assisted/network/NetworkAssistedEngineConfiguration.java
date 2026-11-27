@@ -16,15 +16,11 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
 
     private static final String PREF_TOKEN_SERVER_URL = "assisted.network.tokenServerUrl";
 
-    private static final String PREF_ICE_TURN_SERVERS = "ice.turn.servers";
-
     private String serverName;
 
     private int serverPort;
 
     private final String tokenServerUrl;
-
-    private final String iceTurnServers;
 
     private final boolean autoConnect;
 
@@ -37,7 +33,6 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
         serverPort = prefs.getIntPreference(PREF_SERVER_PORT_NUMBER, 8080);
         autoConnect = prefs.getBooleanPreference(PREF_AUTO_CONNECT, false);
         tokenServerUrl = prefs.getStringPreference(PREF_TOKEN_SERVER_URL, DEFAULT_TOKEN_SERVER_URL);
-        iceTurnServers = prefs.getStringPreference(PREF_ICE_TURN_SERVERS, "");
     }
 
     public NetworkAssistedEngineConfiguration(String serverName, int serverPort) {
@@ -46,7 +41,6 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
         this.serverPort = serverPort;
         this.autoConnect = prefs.getBooleanPreference(PREF_AUTO_CONNECT, false);
         this.tokenServerUrl = prefs.getStringPreference(PREF_TOKEN_SERVER_URL, DEFAULT_TOKEN_SERVER_URL);
-        this.iceTurnServers = prefs.getStringPreference(PREF_ICE_TURN_SERVERS, "");
     }
 
     public NetworkAssistedEngineConfiguration(String serverName, int serverPort, boolean autoConnect) {
@@ -55,7 +49,6 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
         this.serverPort = serverPort;
         this.autoConnect = autoConnect;
         this.tokenServerUrl = prefs.getStringPreference(PREF_TOKEN_SERVER_URL, DEFAULT_TOKEN_SERVER_URL);
-        this.iceTurnServers = prefs.getStringPreference(PREF_ICE_TURN_SERVERS, "");
     }
 
     public NetworkAssistedEngineConfiguration(String serverName, int serverPort, boolean autoConnect, String tokenServerUrl) {
@@ -63,7 +56,6 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
         this.serverPort = serverPort;
         this.autoConnect = autoConnect;
         this.tokenServerUrl = tokenServerUrl;
-        this.iceTurnServers = Preferences.getPreferences().getStringPreference(PREF_ICE_TURN_SERVERS, "");
     }
 
     public String getServerName() {
@@ -86,10 +78,6 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
         return tokenServerUrl;
     }
 
-    public String getIceTurnServers() {
-        return iceTurnServers;
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -99,12 +87,12 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
             return false;
         }
         final NetworkAssistedEngineConfiguration that = (NetworkAssistedEngineConfiguration) o;
-        return serverPort == that.getServerPort() && serverName.equals(that.getServerName()) && autoConnect == that.isAutoConnect() && tokenServerUrl.equals(that.getTokenServerUrl()) && iceTurnServers.equals(that.getIceTurnServers());
+        return serverPort == that.getServerPort() && serverName.equals(that.getServerName()) && autoConnect == that.isAutoConnect() && tokenServerUrl.equals(that.getTokenServerUrl());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(serverName, serverPort, autoConnect, tokenServerUrl, iceTurnServers);
+        return Objects.hash(serverName, serverPort, autoConnect, tokenServerUrl);
     }
 
 
@@ -119,12 +107,12 @@ public class NetworkAssistedEngineConfiguration extends Configuration {
         props.set(PREF_SERVER_PORT_NUMBER, String.valueOf(serverPort));
         props.set(PREF_AUTO_CONNECT, String.valueOf(autoConnect));
         props.set(PREF_TOKEN_SERVER_URL, tokenServerUrl);
-        props.set(PREF_ICE_TURN_SERVERS, iceTurnServers);
 
         if (clear) // migration support (!)
         {
             props.clear("assistantIpAddress");
             props.clear("assistantPortNumber");
+            props.clear("ice.turn.servers");
         }
         Preferences.getPreferences().update(props); // atomic (!)
     }
