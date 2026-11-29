@@ -18,7 +18,8 @@
         <a href="sv_index.html">Hjem</a>
         <a href="sv_quickstart.html">Komma igång</a>
         <a href="sv_settings.html">Inställningar</a>
-        <a href="sv_download.html" class="active">Ladda ned</a>
+        <a href="sv_advanced.html">Avancerat</a>
+        <a href="sv_download.html">Ladda ned</a>
         <a href="sv_support.html">Support</a>
         <a href="sv_privacy.html">Personlig integritet</a>
       </nav>
@@ -54,7 +55,7 @@
         <a href="https://snapcraft.io/dayon">
           <img src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" alt="Get it from the Snap Store" width="150"/>
         </a>
-        <br/><br/>
+        <br><br>
         <a href="https://flathub.org/apps/details/io.github.retgal.Dayon">
           <img src="https://flathub.org/api/badge?svg" alt="Get it from the Flathub" width="150"/>
         </a>
@@ -76,24 +77,24 @@
       <p>
         <strong>Windows:</strong>
         Två installationsprogram är tillgängliga (som alternativ till Microsoft Store) och de bör båda två fungera utan några problem. Det ena installationsprogrammet installerar samtidigt en JRE baserad på OpenJDK 25 (endast för 64-bits Windows) medan det andra installationsprogrammet installerar programmet utan JRE.
-       <br/>
+       <br>
         Sedan version 1.9 finns det också två separata "Snabbstartsversioner" av programmet. Dessa två program är portable versioner som inte kräver någon installation. Det ena är för hjälpgivaren och det andra är för hjälptagaren. För att undvika eventuella rättighetsproblem när dessa versioner körs, så rekommenderas det att starta hjälptagaren med administratörsrättigheter.
       </p>
 
       <p>
         <strong>Debian, Ubuntu och varianter som bygger på dem:</strong>
         För att själv slippa uppdatera Dayon! manuellt, så rekommenderas du att installera appen via <a href="https://launchpad.net/~regal/+archive/ubuntu/dayon">ppa:regal/dayon</a> eller som en <a href="https://snapcraft.io/dayon">snap</a>.
-       <br/>
+       <br>
         <strong>PPA:</strong>
         <code>sudo add-apt-repository ppa:regal/dayon</code>, <code>sudo apt-get update</code> och slutligen <code>sudo apt-get install dayon</code>.
-       <br/>
+       <br>
         <strong>Snap:</strong> <code>sudo snap install dayon</code>. Alternativt, så kan du installera nedladdade <code>.deb</code> paket genom terminalkommandot <code>sudo dpkg -i dayon*.deb</code>.
       </p>
 
       <p>
         <strong>Linux:</strong> Installera antingen den separat updaterade snap-appen via
         <a href="https://snapcraft.io/dayon">Snap Store</a> eller via <code>sudo snap install dayon</code>
-       <br/>
+       <br>
         Alternativt, packa upp det nedladdade <code>.tgz</code>-paketet via <code>tar xzvf</code>.
         Kör scriptet <code>setup.sh</code>, som följer med. JRE/JDK kommer att installeras automatiskt, men ligger inte med inne i tgz. Om JRE/JDK-installationen av någon anledning skulle misslyckas, så kan du sätta <code>JAVA_HOME</code> i (<code>dayon.sh</code>) manuellt. Observera att <code>.tgz</code> paketen bara har testats på olika Debian och Ubuntu.
       </p>
@@ -101,9 +102,9 @@
       <p>
         <strong>macOS/OS X:</strong>
         Öppna paketet <code>.dmg</code> och dra <em>Assisted</em> eller <em>Assistent</em> till programikonen.
-        Vid behov måste en lämplig Java JRE 11 (eller nyare) installeras.<br/>
+        Vid behov måste en lämplig Java JRE 11 (eller nyare) installeras.<br>
         Alternativt: Extrahera <code>.tgz</code>-paketet till valfri folder. För ökad enkelhet kan du sedan skapa ett alias för <code>dayon_assisted.sh</code> och <code>dayon_assistant.sh</code> som du kopierar till ditt skrivbord. (JRE 11 eller senare krävs)
-        <br/>
+        <br>
         <strong>Viktigt:</strong> För macOS Catalina och senare versioner så måste du aktivt ge rättighet att spela in skärmen: <code>System Preferences > Security & Privacy > Privacy > Screen Recording</code>
       </p>
 

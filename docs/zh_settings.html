@@ -17,7 +17,8 @@
       <nav class="site-nav" aria-label="主菜单">
         <a href="zh_index.html">首页</a>
         <a href="zh_quickstart.html">快速入门</a>
-        <a href="zh_settings.html" class="active">设置</a>
+        <a href="zh_settings.html">设置</a>
+        <a href="zh_advanced.html">高级</a>
         <a href="zh_download.html">下载</a>
         <a href="zh_support.html">支持</a>
         <a href="zh_privacy.html">隐私</a>
@@ -67,12 +68,12 @@
       <p>
         &nbsp; &nbsp; 除了协助端（Assistant）监听的端口号，还可以在网络设置对话框里配置要用的令牌服务器。
         可以用默认令牌服务器，也可以用自定义的，可用的令牌服务器列表见下方。
-        <br/>&nbsp; &nbsp; 
+        <br>&nbsp; &nbsp;
         <strong>重要：</strong>协助端（Assistant）和受助端（Assisted）必须使用相同的令牌服务器！
       </p>
 
       <p>
-        <br/>
+        <br>
       </p>
 
       <h3><img src="assisted.png" alt="Assisted"/> &nbsp; <a id="assisted" class="no">受助端（Assisted）电脑</a></h3>
@@ -81,7 +82,7 @@
       <p>
         &nbsp; &nbsp; 为了让协助端（Assistant）能看到所有系统对话框，Windows 下需要调整 UAC（用户帐户控制）设置。
         方便起见，受助端（Assisted）界面里可以直接打开 UAC 设置。通常情况下，倒数第二档就够用了。
-        <br/>&nbsp; &nbsp; 
+        <br>&nbsp; &nbsp;
         <strong style="color:#fff;background:#307fe1;padding:0 0.35em">译者注</strong>：这里可能是指的UAC设置中的倒数第二档 —— ‘仅当应用尝试更改我的计算机时通知我（不降低桌面亮度）’。
       </p>
 
@@ -97,93 +98,12 @@
       <p>
         &nbsp; &nbsp; 
         如果不想使用令牌连接，可以在受助端（Assisted）的网络设置对话框中，手动填写协助端（Assistant）的 IP 地址和端口号。
-        <br/>&nbsp; &nbsp; 也可以使用受助端（Assisted）的自动连接功能。启用后，下次启动时会直接连接到指定主机，不再询问。
-        <br/>&nbsp; &nbsp; 另外还可以指定要用的令牌服务器，默认或自定义均可。
-        可用的令牌服务器列表见本页 <a href="#token_servers">底部</a>。<br/>
+        <br>&nbsp; &nbsp; 也可以使用受助端（Assisted）的自动连接功能。启用后，下次启动时会直接连接到指定主机，不再询问。
+        <br>&nbsp; &nbsp; 另外还可以指定要用的令牌服务器，默认或自定义均可。
+        可用的令牌服务器列表可在 <a href="zh_advanced.html#token_servers">高级</a> 页面上找到。<br>
         &nbsp; &nbsp; <strong>重要：</strong>受助端（Assisted）和协助端（Assistant）必须使用相同的令牌服务器！
       </p>
 
-      <h3>通过命令行让受助端（Assisted）发起连接</h3>
-
-      <p>
-        &nbsp; &nbsp; 可以通过命令行参数传入协助端（Assistant）的主机名或 IP 地址以及端口，其中 ah=主机或 IP 地址，ap=端口号：
-      </p>
-
-      <ul>
-        <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
-        <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
-        <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
-        <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
-        <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
-      </ul>
-
-      <p>
-        &nbsp; &nbsp; 如果用这些示例参数启动受助端（Assisted），它会直接连到主机「an.example.com」的「4242」端口。
-      </p>
-
-      <h3>使用配置文件配置 Dayon!</h3>
-      <p>
-        &nbsp; &nbsp; 从 v11.0.5 起，可以将连接参数写入 YAML 配置文件里。
-        <br/><br/>
-        &nbsp; &nbsp; YAML 里的配置会在每次启动时读取并生效，因此可以覆盖用户设置。用户仍可在程序里改设置，但只要有 YAML 配置，这些修改仅在本次运行期间有效。
-        <br/><br/>
-        &nbsp; &nbsp; YAML 配置主要适用于需要自托管令牌服务器（而不是使用公共令牌服务器）的组织，或者希望让受助端（Assisted）启动后自动连接到指定主机的用户。
-        <br/><br/>
-        &nbsp; &nbsp; <u>受助端（Assisted）的 YAML 结构非常简单：</u>
-      </p>
-
-<pre>
-host: "an.example.com"
-port: 8080
-# autoConnect: false
-# tokenServerUrl: "https://example.org/token/"
-</pre>
-
-      <ul>
-        <li>若不想让受助端（Assisted）启动后立刻自动连接，在 <code>assisted.yaml</code> 里取消下面这行的注释：<br/>
-          <code># autoConnect: false</code></li>
-        <li>若要让受助端（Assisted）使用非默认的公共令牌服务器，在 <code>assisted.yaml</code> 里取消下面这行的注释，并填入对应的 URL：<br/>
-          <code># tokenServerUrl: https://example.org/token/</code><br/>
-          <strong>重要：</strong>必须与协助端（Assistant）使用的令牌服务器保持一致！<br/>
-          您还可以定义多个令牌服务器；在这种情况下，您可以在用户界面中选择要使用的令牌服务器。默认情况下，系统会使用第一个：<br/>
-          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-        </li>
-      </ul>
-
-      <p>
-        &nbsp; &nbsp; <u>协助端（Assistant）也有 YAML 配置文件。</u>
-      </p>
-      <ul>
-        <li>
-          若要让协助端（Assistant）使用非默认的公共令牌服务器，在 <code>assistant.yaml</code> 里取消下面这行的注释，并填入对应的 URL：<br/>
-          <code># tokenServerUrl: https://example.org/token/</code><br/>
-          <strong>重要：</strong>必须与受助端（Assisted）使用的令牌服务器保持一致！<br/>
-          您还可以定义多个令牌服务器；在这种情况下，您可以在用户界面中选择要使用的令牌服务器。默认情况下，系统会使用第一个：<br/>
-          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-        </li>
-      </ul>
-      <p>
-        &nbsp; &nbsp; YAML 文件可以分别命名为 <code>assisted.yaml</code> 和 <code>assistant.yaml</code>，放在 Dayon! 主目录（即Dayon! 的配置目录）、用户目录，或与 <code>.jar</code> / <code>.exe</code> 同一目录。
-        若多处都有配置，按这个顺序生效（先找到的优先）。
-      </p>
-
-      <h3><a id="token_servers" class="no">公共令牌服务器</a></h3>
-
-      <p>
-        &nbsp; &nbsp; 下面是可供免费使用的公共令牌服务器列表。<br/>
-        &nbsp; &nbsp; 想贡献一个 RVS 并将其加入列表？<a href="https://github.com/RetGal/Dayon/issues">请告诉我</a>！
-        <br/><br/>
-        &nbsp; &nbsp; 点击链接可以检查令牌服务器是否可用。如果直接显示版本号，说明服务器正在运行。
-      </p>
-      <ul>
-          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
-          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
-          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
-          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>
-      </ul>
-      <p>
-        &nbsp; &nbsp; 如何自建令牌服务器，请参阅<a href="https://github.com/RetGal/Dayon/tree/master/ext">此处</a>。
-      </p>
   </main>
   <footer>
     <p><a href="zh_index.html">Dayon!</a> &middot; 为家人和朋友提供远程协助.

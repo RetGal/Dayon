@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="description" content="Assistance à distance pour votre famille et vos amis."/>
+    <meta name="keywords" content="assistance à distance, téléassistance, télé-assistance, partage de bureau, bureau à distance, support à distance, visualisation du bureau à distance, bureau à distance java, capture écran java" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <title>Dayon! - Assistance à distance pour votre famille et vos amis</title>
+    <link rel="stylesheet" type="text/css" href="style.css"/>
+    <link rel="shortcut icon" type="image/x-icon" href="favicon.ico"/>
+  </head>
+  <body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="fr_index.html"><img src="dayon.png" alt="Dayon!"></a>
+      <nav class="site-nav" aria-label="Menu principal">
+        <a href="fr_index.html">Accueil</a>
+        <a href="fr_quickstart.html">Premiers Pas</a>
+        <a href="fr_settings.html">Paramètres</a>
+        <a href="fr_advanced.html" class="active">Avancé</a>
+        <a href="fr_download.html">Télécharger</a>
+        <a href="fr_support.html">Aide</a>
+        <a href="fr_privacy.html">Confidentialité</a>
+      </nav>
+      <nav class="lang-switch" aria-label="Language">
+        <a href="de_advanced.html">DE</a>
+        <a href="fr_advanced.html" aria-current="page">FR</a>
+        <a href="sv_advanced.html">SV</a>
+        <a href="zh_advanced.html" title="简体中文">汉语</a>
+        <a href="advanced.html">EN</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <h2>Avancé</h2>
+
+      <h3>Serveurs TURN privés</h3>
+
+      <p>
+        Lorsque les deux appareils se trouvent derrière un NAT symétrique ou CGNAT, la fonction STUN intégrée ne permet pas toujours d’établir une connexion pair-à-pair.
+        Vous pouvez ajouter jusqu’à deux serveurs TURN privés – ils ne sont nécessaires <strong>que du côté de l’assistant</strong>.
+      </p>
+
+      <p>
+        <img src="assistant_turn_server.jpg" alt="Dayon! Assistant : serveurs TURN"/>
+      </p>
+      Le format est : <code>host:port:user:password</code> ou <code>[ipv6]:port:user:password</code>.
+
+      <p>
+        Vous n'avez pas besoin d'exécuter votre propre serveur TURN ; par exemple, <a href="https://www.expressturn.com/" target="_blank">ExpressTURN</a> propose gratuitement des serveurs TURN offrant jusqu'à 1 000 Go de trafic par mois !
+        Pour les environnements encore plus restreints, un abonnement premium propose également des serveurs sur les ports 80 et 443.
+      </p>
+
+      <p>
+        <strong>TURN vs TURNS</strong> : L'utilisation de TURN est parfaitement sûre, car Dayon! crypte l'intégralité de son trafic de bout en bout (RSA-4096, TLS 1.3).
+      </p>
+
+      <h3>Connexion automatique de l'assisté via les paramètres de ligne de commande</h3>
+
+      <p>
+        Le nom d'hôte ou l'adresse IP et le port de l'<em>assistant</em> peuvent être transmis via des paramètres de ligne de commande ; ah=hôte ou adresse IP et ap=numéro de port :
+      </p>
+
+      <ul>
+        <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
+        <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
+        <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
+        <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
+        <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
+      </ul>
+
+      <p>
+        Si l'<em>assisté</em> est démarré avec ces paramètres, il se connecte directement à l'hôte spécifié "an.example.com" et au port "4242" sans requête.
+      </p>
+
+      <h3>Dayon ! Configurer via le fichier de configuration</h3>
+      <p>
+        Depuis la version v11.0.5, les paramètres de connexion peuvent être stockés dans un fichier <code>YAML</code>.
+        <br><br>
+        Cela permet d'écraser les paramètres utilisateur, car la configuration est toujours lue et évaluée à partir du YAML au démarrage.
+        Bien que les utilisateurs puissent apporter des modifications au sein de l'application, celles-ci ne sont conservées jusqu'au prochain
+        lancement que si une configuration YAML est présente.
+        <br><br>
+        Le principal cas d'utilisation des configurations YAML concerne les organisations qui souhaitent utiliser un serveur de jetons
+        auto-hébergé au lieu du serveur de jetons public, ou qui souhaitent spécifier un hôte spécifique auquel l'assisté doit se connecter automatiquement au démarrage.
+      </p>
+
+      <p>
+      <h4>Assisté</h4>
+        La structure du fichier <code><a href="assisted.yaml">assisted.yaml</a></code> est extrêmement simple :
+      </p>
+      <pre>
+host: "an.example.com"
+port: 8080
+# autoConnect: false
+# tokenServerUrl: "https://example.org/token/"
+</pre>
+
+      <p>
+      <ul>
+        <li>Si vous souhaitez empêcher l'appareil assisté de se connecter automatiquement à l'assistant configuré lors de son démarrage,
+          cette ligne doit être commentée dans <code>assisted.yaml</code> :<br>
+          <code># autoConnect: false</code>
+        </li>
+        <li>Si toutefois l'assisté doit utiliser un serveur de jetons alternatif, la ligne suivante doit être
+          commentée dans <code>assisted.yaml</code> et renseignée avec l'URL du serveur de jetons :<br>
+          <code># tokenServerUrl: https://example.org/token/</code><br>
+          <strong>Important :</strong> Assurez-vous de saisir le même serveur de jetons du côté de l'assisté que celui utilisé par l'assistant !<br>
+          Vous pouvez également définir plusieurs serveurs de jetons ; dans ce cas, vous pouvez sélectionner le serveur de jetons à utiliser dans l'interface utilisateur. Par défaut, c'est le premier qui est utilisé :<br>
+          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
+        </li>
+      </ul>
+      </p>
+      
+      <p>
+      <h4>Assistant</h4>
+      Le fichier <code><a href="assistant.yaml">assistant.yaml</a></code> est similaire :
+      </p>
+
+      <p>
+        <ul>
+          <li>
+            Si vous souhaitez que l'assistant utilise un serveur de jetons alternatif, alors <code>assistant.yaml</code>
+            Commentez la ligne suivante et remplissez-la avec l'URL du serveur de tokens :<br>
+            <code># tokenServerUrl: https://example.org/token/</code><br>
+            <strong>Important :</strong> Assurez-vous de saisir le même serveur de jetons sur la page de l'assistant. qui est également utilisé par l'assisté' !<br>
+            Vous pouvez également définir plusieurs serveurs de jetons ; dans ce cas, vous pouvez sélectionner le serveur de jetons à utiliser dans l'interface utilisateur. Par défaut, c'est le premier qui est utilisé :<br>
+            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
+          </li>
+      </ul>
+
+        Ces fichiers YAML peuvent être appelés <code><a href="assisted.yaml">assisted.yaml</a></code> et
+        <code><a href="assistant.yaml">assistant.yaml</a></code> soit à Dayon ! répertoire personnel, dans le répertoire utilisateur,
+        ou stocké dans le même répertoire que le fichier <code>.jar</code> ou <code>.exe</code>.
+        Cet ordre correspond également à la priorité avec laquelle ils seront pris en compte si plusieurs configurations existent. (le premier gagne)<br>
+      </p>
+
+      <h3><a id="custom_token_server" class="no">Comment exécuter un serveur de jetons personnalisé (RVS)</a></h3>
+
+      <p>
+        <h4>Prérequis</h4>
+        <ul>
+          <li>PHP 7.4 ou supérieur avec l'extension SQLite</li>
+          <li>Serveur web (Apache, Nginx, etc.)</li>
+        </ul>
+      </p>
+
+      <p>
+        <h4>Installation</h4>
+        <ul>
+          <li>Placez le fichier <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/index.php">index.php</a> dans un répertoire de serveur web exécutant PHP avec l'extension SQLite</li>
+          <li>Placez également la base de données vide <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/dayon.db">dayon.db</a> dans le même répertoire, ou laissez-la être créée lors du premier jeton généré</li>
+          <li>Le serveur web doit avoir accès en écriture à la base de données</li>
+          <li>Pour des raisons de sécurité, la base de données ne doit pas pouvoir être téléchargée (par exemple avec une <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/.htaccess">.htaccess</a>)</li>
+        </ul>
+      </p>
+
+      <h3><a id="token_servers" class="no">Serveurs de jetons publics</a></h3>
+
+      <p>
+        Vous trouverez ci-dessous une liste des serveurs de jetons publics disponibles et dont l'utilisation est gratuite.<br>
+        Vérifiez la disponibilité d'un serveur de tokens en cliquant sur le lien correspondant. Si un numéro de version est affiché directement, il est actif.
+        <ul>
+          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
+          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
+          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
+          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>          
+        </ul>
+        Voulez-vous exécuter votre propre serveur de jetons et souhaitez-vous l'ajouter à la liste ? <a href="https://github.com/RetGal/Dayon/issues">Faites-le-moi savoir</a> !
+      </p>
+  </main>
+  <footer>
+    <p><a href="fr_index.html">Dayon!</a> &middot; assistance à distance pour votre famille et vos amis.
+      <a href="https://opensource.org/license/GPL-3.0">GPL-3.0</a>
+      <a href="https://github.com/retgal/dayon">GitHub</a>
+      <a href="fr_privacy.html">Confidentialité</a>
+    </p>
+  </footer>
+</body>
+</html>

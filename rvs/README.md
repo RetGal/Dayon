@@ -1,5 +1,7 @@
 # How to run a custom token server (RVS)
 
+See https://retgal.github.io/Dayon/advanced.html#custom_token_server
+
 ## Set up the server
 
 * put the [index.php](https://raw.githubusercontent.com/RetGal/Dayon/master/ext/index.php) file into a webservers directory which runs PHP with the SQLite extension

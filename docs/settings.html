@@ -18,6 +18,7 @@
         <a href="index.html">Home</a>
         <a href="quickstart.html">Quick Start</a>
         <a href="settings.html" class="active">Settings</a>
+        <a href="advanced.html">Advanced</a>
         <a href="download.html">Download</a>
         <a href="support.html">Support</a>
         <a href="privacy.html">Privacy</a>
@@ -77,7 +78,7 @@
       </p>
 
       <p>
-        <br/>
+        <br>
       </p>
 
       <h3><img src="assisted.png" alt="Assisted"/> &nbsp; <a id="assisted" class="no">Assisted computer</a></h3>
@@ -100,97 +101,14 @@
 
       <p>
         If you want to connect without a token, you can manually configure the <em>assistant</em>'s port number and IP address
-        in the <em>assisted</em>'s network settings dialog.<br/>
+        in the <em>assisted</em>'s network settings dialog.<br>
         You can also enable or disable the auto connection of the <em>assisted</em>.
-        If enabled, the <em>assisted</em> will connect directly to the specified host without further inquiry the next time you launch it   .<br/>
+        If enabled, the <em>assisted</em> will connect directly to the specified host without further inquiry the next time you launch it   .<br>
         Additionally, you can specify the token server to be utilized. Either the standard token server or a custom server can be configured.
-        A list of available token servers can be found at the <a href="#token_servers">bottom</a> of this page.<br>
+        A list of available token servers can be found on the <a href="advanced.html#token_servers">advanced</a> page.<br>
         <strong>Important:</strong> Make sure you utilize the same token server on both the assisted and the assistant side!
       </p>
 
-      <h3>Automatic connection of the assisted via command line</h3>
-
-      <p>
-        The host name or IP address and port of the assistant can be passed via command line parameters, where ah=host or IP address, and ap=port number:
-      </p>
-
-      <ul>
-        <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
-        <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
-        <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
-        <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
-        <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
-      </ul>
-
-      <p>
-        If the assisted is started with these example parameters, it connects directly to the host "an.example.com" and port "4242".
-      </p>
-
-      <h3>Configuring Dayon! using configuration file</h3>
-      <p>
-        Since version v11.0.5, the connection parameters can be stored in a configuration YAML file.
-        <br/><br/>
-        This makes it possible to override user settings since the configuration from the YAML is always read and evaluated on start up. Users can make changes inside the application, but these only last until the next start if a YAML configuration is in place.
-        <br/><br/>
-        The primary use case for YAML configurations would be for organisations that want to use a self-hosted token server instead of the public token server, or want to specify a particular host that the assisted should automatically connect to on startup.
-        <br/><br/>
-        The structure of the <em>assisted</em> YAML is extremely simple:
-      </p>
-
-<pre>
-host: "an.example.com"
-port: 8080
-# autoConnect: false
-# tokenServerUrl: "https://example.org/token/"
-</pre>
-
-      <p>
-        <ul>
-          <li>To prevent the assisted from automatically connecting right after the start, in <code>assisted.yaml</code> just uncomment the following line:<br/>
-            <code># autoConnect: false</code>
-          </li>
-          <li>To make assisted use other token server than the default public token server, in <code>assisted.yaml</code>, just uncomment the following line and set the appropriate URL:<br/>
-            <code># tokenServerUrl: https://example.org/token/</code><br/>
-            <strong>Important:</strong> make sure to use the same as assistant!<br/>
-            You can also define multiple token servers; in this case, you can select the token server to use in the UI. By default, the first one is used:<br/>
-            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-          </li>
-        </ul>
-      </p>
-
-      <p>
-        The <em>assistant</em> also has a YAML configuration file.
-        <br/>
-        <ul>
-          <li>To make assistant use other token server than the default public token server, in <code>assistant.yaml</code>,
-            just uncomment the following line and set the appropriate URL:<br/>
-            <code># tokenServerUrl: "https://example.org/token/"</code><br/>
-            <strong>Important:</strong> make sure to use the same as assisted!<br/>
-            You can also define multiple token servers; in this case, you can select the token server to use in the UI. By default, the first one is used:<br/>
-            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-          </li>
-        </ul>
-
-      The YAML file(s) can be saved under the name <code>assisted.yaml</code> and <code>assistant.yaml</code> either in the Dayon! home directory,
-      in the user directory, or in the same directory as the <code>.jar</code>, resp. <code>.exe</code> file.
-        This order also corresponds to the priority with which they are taken into account in the case of multiple configurations exist. (first one wins)
-      </p>
-
-      <h3><a id="token_servers" class="no">Public token servers</a></h3>
-
-      <p>
-        Below you find a list of available public token servers that are free to use.<br/>
-        Would you like to contribute and add your RVS to the list? <a href="https://github.com/RetGal/Dayon/issues">let me know</a>!
-        <br/><br/>
-        Check the availability of a token server by clicking on its link. If a version number is displayed directly, it is active.
-        <ul>
-          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
-          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
-          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
-          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>          
-        </ul>
-        You can find instructions on how to operate your own token server <a href="https://github.com/RetGal/Dayon/tree/master/ext">here</a>.
-      </p>
   </main>
   <footer>
     <p><a href="index.html">Dayon!</a> &middot; remote assistance for family and friends.
