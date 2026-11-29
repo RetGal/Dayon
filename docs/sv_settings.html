@@ -17,7 +17,8 @@
       <nav class="site-nav" aria-label="Huvudmeny">
         <a href="sv_index.html">Hjem</a>
         <a href="sv_quickstart.html">Komma igång</a>
-        <a href="sv_settings.html" class="active">Inställningar</a>
+        <a href="sv_settings.html">Inställningar</a>
+        <a href="sv_advanced.html">Avancerat</a>
         <a href="sv_download.html">Ladda ned</a>
         <a href="sv_support.html">Support</a>
         <a href="sv_privacy.html">Personlig integritet</a>
@@ -71,7 +72,7 @@
       </p>
 
       <p>
-        <br/>
+        <br>
       </p>
 
       <h3><img src="assisted.png" alt="hjälptagare"/> &nbsp;&nbsp;<a id="assisted-details" class="no"><strong>Hjälptagarens dator</strong></a></h3>
@@ -94,95 +95,14 @@
 
       <p>
         I dialogrutan för nätverksinställningar för <em>hjälptagaren</em> kan du konfigurera portnumret och IP-adressen för <em>hjälpgivaren</em> manuellt, om du vill
-        ansluta utan token.<br/>
+        ansluta utan token.<br>
         Du kan också aktivera eller inaktivera den automatiska anslutningen för <em>hjälptagaren</em>.
-        Om den är aktiverad kommer <em>hjälptagaren</em> att ansluta direkt till den givna värden utan ytterligare förfrågan, nästa gång <em>hjälptagaren</em> startas.<br/>
+        Om den är aktiverad kommer <em>hjälptagaren</em> att ansluta direkt till den givna värden utan ytterligare förfrågan, nästa gång <em>hjälptagaren</em> startas.<br>
         Du kan också konfigurera tokenservern som ska användas. Antingen kan standardtokenservern eller en anpassad server ställas in.
-        En lista över tillgängliga tokenservrar finns <a href="#token_servers">längst ner</a> på den här sidan.<br>
+        En lista över tillgängliga tokenservrar finns på sidan <a href="sv_advanced.html#token_servers">avancerat</a>.<br>
         <strong>Viktigt:</strong> Se till att du använder samma token-server på den hjälptagare som på den hjälpgivare sidan!
       </p>
 
-      <p></p>
-
-      <h3>Automatisk anslutning av hjälptagaren via command line parametrar</h3>
-      <p>
-        Värdnamn (Host Name) eller IP-adress och port för <em>hjälpgivaren</em> kan överföras via command line parametrar, där ah=värdnamn eller IP-adress och ap=portnummer:
-        <ul>
-          <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
-          <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
-          <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
-          <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
-          <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
-        </ul>
-        Om <em>hjälptagaren</em> startas med dessa parametrar, så ansluter den direkt till värden "an.example.com" och porten "4242".
-      </p>
-
-      <h3>Konfigurerar Dayon! via konfigurationsfil</h3>
-      <p>
-        Alltsedan version v11.0.5, så kan anslutningsparametrar (connection parameters) lagras i en <code>YAML</code> fil.
-        <br/><br/>
-        Detta gör det möjligt att åsidosätta användarinställningar eftersom konfigurationen från YAML alltid blir inläst vid uppstart. Användare kan göra ändringar i applikationen, men dessa varar bara till nästa start, om en YAML-konfiguration finns på plats.
-        <br/><br/>
-        Det primära användningsfallet för YAML-konfigurationer skulle vara för organisationer som vill använda en egendriftad tokenserver istället för den offentliga tokenservern, eller som vill ange en viss värd som den assisterade automatiskt ska ansluta till vid start.
-        <br/><br/>
-        Strukturen för <em>hjälptagarens</em> YAML är extremt enkel:
-      </p>
-
-<pre>
-host: "an.example.com"
-port: 8080
-# autoConnect: false
-# tokenServerUrl: "https://example.org/token/"
-</pre>
-
-      <p>
-        <ul>
-          <li>För att förhindra <em>hjälptagaren</em> från att automatiskt ansluta direkt efter starten, i <code>assisted.yaml</code>
-            avkommenterar du bara följande rad:<br/>
-            <code># autoConnect: false</code>
-          </li>
-          <li>För att få assisterad användning av annan tokenserver än standardservern för offentliga token, i <code>assisted.yaml</code>,
-            avkommenterar du bara följande rad och ställer in lämplig URL:<br/>
-            <code># tokenServerUrl: https://example.org/token/</code><br/>
-            <strong>Viktigt:</strong> se till att använda samma som <em>hjälpgivaren</em>!<br/>
-            Du kan också ange flera tokenservrar; i så fall kan du välja vilken tokenserver som ska användas i användargränssnittet. Som standard används den första:<br/>
-            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-          </li>
-        </ul>
-      </p>
-
-      <p>
-        <em>Hjälpgivare</em> har också en YAML-konfigurationsfil.
-        <br/>
-        <ul>
-          <li>
-            För att få <em>hjälpgivaren</em> att använda en annan tokenserver än standardservern för offentliga token, i <code>assistant.yaml</code>,
-            avkommentera bara följande rad och ange lämplig URL:<br/>
-            <code># tokenServerUrl: https://example.org/token/</code><br/>
-            <strong>Viktigt:</strong> se till att använda samma som <em>hjälptagaren</em>!<br/>
-            Du kan också ange flera tokenservrar; i så fall kan du välja vilken tokenserver som ska användas i användargränssnittet. Som standard används den första:<br/>
-            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-          </li>
-        </ul>
-        Denna fil kan sparas under namnet <code><a href="assisted.yaml">assisted.yaml</a></code> antingen i Dayon! hemmafolder (home directory), i användarfoldern (user directory), eller i samma folder som <code>.jar</code>, resp.
-        <code>.exe</code> filerna. Detta återspeglar också den prioritetsordning som gäller om flera filer finns. (den första vinner)
-        <br/>
-      </p>
-
-      <h3><a id="token_servers" class="no">Offentliga tokenservrar</a></h3>
-      <p>
-        Nedan hittar du en lista över tillgängliga offentliga token-servrar som är gratis att använda.<br/>
-        Vill du bidra och lägga till din RVS på listan? <a href="https://github.com/RetGal/Dayon/issues">meddela mig</a>!
-        <br/><br/>
-        Kontrollera tillgängligheten för en token-server genom att klicka på dess länk. Om ett versionsnummer visas direkt är det aktivt.
-        <ul>
-          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
-          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
-          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
-          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>          
-        </ul>
-        Du kan hitta instruktioner om hur du använder din egen token-server <a href="https://github.com/RetGal/Dayon/tree/master/ext">här</a>.
-      </p>
   </main>
   <footer>
     <p><a href="sv_index.html">Dayon!</a> &middot; distanshjälp för familj och vänner.

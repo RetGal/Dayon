@@ -17,7 +17,8 @@
       <nav class="site-nav" aria-label="Menu principal">
         <a href="fr_index.html">Accueil</a>
         <a href="fr_quickstart.html">Premiers Pas</a>
-        <a href="fr_settings.html" class="active">Paramètres</a>
+        <a href="fr_settings.html">Paramètres</a>
+        <a href="fr_advanced.html">Avancé</a>
         <a href="fr_download.html">Télécharger</a>
         <a href="fr_support.html">Aide</a>
         <a href="fr_privacy.html">Confidentialité</a>
@@ -68,7 +69,7 @@
       </p>
 
       <p>
-        <br/>
+        <br>
       </p>
 
       <h3><img src="assisted.png" alt="Assisted"/> &nbsp;<a id="assisted-details" class="no">Coté assisté</a></h3>
@@ -92,100 +93,11 @@
       <p>
         Dans la boîte de dialogue des paramètres réseau de l'<em>assisté</em>, vous pouvez configurer manuellement le numéro de port et l'adresse IP de l'<em>assistant</em> si vous souhaitez vous connecter sans jeton.<br>
         Vous pouvez également activer ou désactiver la connexion automatique. Si cette option est activée, au prochain démarrage de l'assistant, il établira une connexion directe avec l'hôte spécifié sans autre invite.
-        Le serveur de jetons à utiliser peut aussi être configuré ici. Le serveur de jetons standard ou un serveur personnalisé peut être défini.<br/>
-        Une liste des serveurs de jetons disponibles se trouve <a href="#token_servers">au bas</a> de cette page.<br/>
+        Le serveur de jetons à utiliser peut aussi être configuré ici. Le serveur de jetons standard ou un serveur personnalisé peut être défini.<br>
+        Une liste des serveurs de jetons disponibles se trouve sur la page <a href="fr_advanced.html#token_servers">advancé</a>.<br>
         <strong>Important :</strong> Assurez-vous d'utiliser le même serveur de jetons du côté <em>assisté</em> que l'<em>assistant</em> !
       </p>
 
-      <h3>Connexion automatique de l'assisté via les paramètres de ligne de commande</h3>
-
-      <p>
-        Le nom d'hôte ou l'adresse IP et le port de l'<em>assistant</em> peuvent être transmis via des paramètres de ligne de commande ; ah=hôte ou adresse IP et ap=numéro de port :
-      </p>
-
-      <ul>
-        <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
-        <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
-        <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
-        <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
-        <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
-      </ul>
-
-      <p>
-        Si l'<em>assisté</em> est démarré avec ces paramètres, il se connecte directement à l'hôte spécifié "an.example.com" et au port "4242" sans requête.
-      </p>
-
-      <h3>Dayon ! Configurer via le fichier de configuration</h3>
-      <p>
-        Depuis la version v11.0.5, les paramètres de connexion peuvent être stockés dans un fichier <code>YAML</code>.
-        <br/><br/>
-        Cela permet d'écraser les paramètres utilisateur, car la configuration est toujours lue et évaluée à partir du YAML au démarrage.
-        Bien que les utilisateurs puissent apporter des modifications au sein de l'application, celles-ci ne sont conservées jusqu'au prochain
-        lancement que si une configuration YAML est présente.
-        <br/><br/>
-        Le principal cas d'utilisation des configurations YAML concerne les organisations qui souhaitent utiliser un serveur de jetons
-        auto-hébergé au lieu du serveur de jetons public, ou qui souhaitent spécifier un hôte spécifique auquel l'assisté doit se connecter automatiquement au démarrage.
-        <br/><br/>
-        La structure du fichier YAML de l'<em>assisté</em> est extrêmement simple :
-      </p>
-      <pre>
-host: "an.example.com"
-port: 8080
-# autoConnect: false
-# tokenServerUrl: "https://example.org/token/"
-</pre>
-
-      <p>
-      <ul>
-        <li>Si vous souhaitez empêcher l'appareil assisté de se connecter automatiquement à l'assistant configuré lors de son démarrage,
-          cette ligne doit être commentée dans <code>assisted.yaml</code> :<br/>
-          <code># autoConnect: false</code>
-        </li>
-        <li>Si toutefois l'assisté doit utiliser un serveur de jetons alternatif, la ligne suivante doit être
-          commentée dans <code>assisted.yaml</code> et renseignée avec l'URL du serveur de jetons :<br/>
-          <code># tokenServerUrl: https://example.org/token/</code><br/>
-          <strong>Important :</strong> Assurez-vous de saisir le même serveur de jetons du côté de l'assisté que celui utilisé par l'assistant !<br/>
-          Vous pouvez également définir plusieurs serveurs de jetons ; dans ce cas, vous pouvez sélectionner le serveur de jetons à utiliser dans l'interface utilisateur. Par défaut, c'est le premier qui est utilisé :<br/>
-          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-        </li>
-      </ul>
-      </p>
-      
-      <p>
-        L'<em>assistant</em> peut également être préconfiguré à l'aide d'un fichier YAML :
-        <br/>
-        <ul>
-          <li>
-            Si vous souhaitez que l'assistant utilise un serveur de jetons alternatif, alors <code>assistant.yaml</code>
-            Commentez la ligne suivante et remplissez-la avec l'URL du serveur de tokens :<br/>
-            <code># tokenServerUrl: https://example.org/token/</code><br/>
-            <strong>Important :</strong> Assurez-vous de saisir le même serveur de jetons sur la page de l'assistant. qui est également utilisé par l'assisté' !<br/>
-            Vous pouvez également définir plusieurs serveurs de jetons ; dans ce cas, vous pouvez sélectionner le serveur de jetons à utiliser dans l'interface utilisateur. Par défaut, c'est le premier qui est utilisé :<br/>
-            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
-          </li>
-      </ul>
-
-        Ces fichiers YAML peuvent être appelés <code><a href="assisted.yaml">assisted.yaml</a></code> et
-        <code><a href="assistant.yaml">assistant.yaml</a></code> soit à Dayon ! répertoire personnel, dans le répertoire utilisateur,
-        ou stocké dans le même répertoire que le fichier <code>.jar</code> ou <code>.exe</code>.
-        Cet ordre correspond également à la priorité avec laquelle ils seront pris en compte si plusieurs configurations existent. (le premier gagne)<br/>
-      </p>
-
-      <h3><a id="token_servers" class="no">Serveurs de jetons publics</a></h3>
-
-      <p>
-        Vous trouverez ci-dessous une liste des serveurs de jetons publics disponibles et dont l'utilisation est gratuite.<br/>
-        Voulez-vous exécuter votre propre serveur de jetons et souhaitez-vous l'ajouter à la liste ? <a href="https://github.com/RetGal/Dayon/issues">Faites-le-moi savoir</a> !
-        <br/><br/>
-        Vérifiez la disponibilité d'un serveur de tokens en cliquant sur le lien correspondant. Si un numéro de version est affiché directement, il est actif.
-        <ul>
-          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
-          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
-          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
-          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>          
-        </ul>
-        Les instructions pour exécuter votre propre serveur de jetons peuvent être trouvées <a href="https://github.com/RetGal/Dayon/tree/master/ext">ici</a>.
-      </p>
   </main>
   <footer>
     <p><a href="fr_index.html">Dayon!</a> &middot; assistance à distance pour votre famille et vos amis.

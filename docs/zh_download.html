@@ -18,7 +18,8 @@
         <a href="zh_index.html">首页</a>
         <a href="zh_quickstart.html">快速入门</a>
         <a href="zh_settings.html">设置</a>
-        <a href="zh_download.html" class="active">下载</a>
+        <a href="zh_advanced.html">高级</a>
+        <a href="zh_download.html">下载</a>
         <a href="zh_support.html">支持</a>
         <a href="zh_privacy.html">隐私</a>
       </nav>
@@ -54,7 +55,7 @@
           <a href="https://snapcraft.io/dayon">
             <img src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" alt="从 Snap Store 获取" width="150"/>
           </a>
-          <br/><br/>
+          <br><br>
           <a href="https://flathub.org/apps/details/io.github.retgal.Dayon">
             <img src="https://flathub.org/api/badge?svg" alt="从 Flathub 获取" width="150"/>
           </a>
@@ -77,7 +78,7 @@
         <p>
           &nbsp; &nbsp; <strong>Windows：</strong>
           我们提供两种安装包，便于您快速安装 Dayon!。一种捆绑了基于 OpenJDK 25（LTS）的 JRE，一种则没有。注意：带 JRE 的只适用于 64 位 Windows。
-         <br/>
+         <br>
          &nbsp; &nbsp; 从 1.9 版起还有两个独立的「快速启动」版，一个是协助端（Assistant），一个是受助端（Assisted）。这两个便携版不用安装（绿色版），
           但为避免Windows用户帐户控制（UAC）可能带来的问题，建议以管理员权限启动（右击-以管理员身份运行）。
         </p>
@@ -86,12 +87,12 @@
           &nbsp; &nbsp; <strong>Debian、Ubuntu 及其衍生版：</strong>
           为确保 Dayon! 自动保持最新版本，建议通过 <a href="https://launchpad.net/~regal/+archive/ubuntu/dayon">ppa:regal/dayon</a>
           或 <a href="https://snapcraft.io/dayon">snap</a> 安装。
-         <br/>
+         <br>
           &nbsp; &nbsp; <strong>PPA：</strong>
           <code>sudo add-apt-repository ppa:regal/dayon</code>，<code>sudo apt-get update</code>，最后 <code>sudo apt-get install dayon</code>。
-         <br/>
+         <br>
           &nbsp; &nbsp; <strong>Snap：</strong> <code>sudo snap install dayon</code>。
-          <br/>
+          <br>
           &nbsp; &nbsp; <strong>手动下载：</strong>自行下载<code>.deb</code>安装包后，在终端里用 <code>sudo dpkg -i dayon*.deb</code> 安装。
         </p>
 
@@ -102,7 +103,7 @@
           或者用 <code>tar xzvf</code> 解压下载的 <code>.tgz</code> 包。
           运行目标目录里的 <code>setup.sh</code> 脚本。已安装的 JRE/JDK 位置会自动检测，tgz 里没有捆绑。
           如果检测失败，可以在 <code>dayon.sh</code> 里手动设置 <code>JAVA_HOME</code>。
-          <br/>
+          <br>
           &nbsp; &nbsp;
           注意：<code>.tgz</code> 包只在众多 Debian 和 Ubuntu 版本上测试过。
         </p>
@@ -110,9 +111,9 @@
         <p>
           &nbsp; &nbsp; <strong>macOS/OS X：</strong>
           打开 <code>.dmg</code> 包，把 <em>受助端（Assisted）</em> 或 <em>协助端（Assistant）</em> 拖到程序图标上。
-          如有需要，须安装合适的 Java JRE 11（或更新）。<br/>
+          如有需要，须安装合适的 Java JRE 11（或更新）。<br>
           &nbsp; &nbsp; 也可以：把 <code>.tgz</code> 包解压到任意位置。为方便使用，可以为 <code>dayon_assisted.sh</code> 和 <code>dayon_assistant.sh</code> 创建别名，并复制到桌面（同样需要已安装 JRE 11 或更新）。
-          <br/>
+          <br>
           &nbsp; &nbsp; <strong>重要：</strong>从 macOS Catalina 起，必须明确授予屏幕捕获权限：
           <code>系统设置 &gt; 隐私与安全性 &gt; 屏幕录制</code>
         </p>

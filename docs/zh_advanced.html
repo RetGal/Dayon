@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="description" content="轻松实现远程协助！"/>
+    <meta name="keywords" content="远程协助, 远程桌面, 屏幕共享, 远程支持, Java 远程桌面, Java 屏幕捕获"/>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <title>Dayon! - 为您的家人和朋友提供远程协助</title>
+    <link rel="stylesheet" type="text/css" href="style.css"/>
+    <link rel="shortcut icon" type="image/x-icon" href="favicon.ico"/>
+  </head>
+  <body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="zh_index.html"><img src="dayon.png" alt="Dayon!"></a>
+      <nav class="site-nav" aria-label="主菜单">
+        <a href="zh_index.html">首页</a>
+        <a href="zh_quickstart.html">快速入门</a>
+        <a href="zh_settings.html">设置</a>
+        <a href="zh_advanced.html" class="active">高级</a>
+        <a href="zh_download.html">下载</a>
+        <a href="zh_support.html">支持</a>
+        <a href="zh_privacy.html">隐私</a>
+      </nav>
+      <nav class="lang-switch" aria-label="Language">
+        <a href="de_advanced.html">DE</a>
+        <a href="fr_advanced.html">FR</a>
+        <a href="sv_advanced.html">SV</a>
+        <a href="zh_advanced.html" title="简体中文" aria-current="page">汉语</a>
+        <a href="advanced.html">EN</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <h2>高级</h2>
+
+      <h3>私有 TURN 服务器</h3>
+      <p>
+        &nbsp; &nbsp; 当双方都处于对称 NAT 或运营商级 NAT（CGNAT）之后时，内置 STUN 功能可能无法建立点对点连接。
+        此时可以添加最多两个私有 TURN 服务器；它们<strong>只需要配置在协助端（Assistant）</strong>。
+      </p>
+
+      <p>
+        <img src="assistant_turn_server.jpg" alt="Dayon! 协助端：TURN 服务器"/>
+      </p>
+      格式为：<code>host:port:user:password</code> 或 <code>[ipv6]:port:user:password</code>。
+
+      <p>
+        &nbsp; &nbsp; 您无需自行运行 TURN 服务器；例如，<a href="https://www.expressturn.com/" target="_blank">ExpressTURN</a> 免费提供每月最多 1,000 GB 流量的 TURN 服务器！
+        对于限制更严格的环境，它还提供高级套餐，服务器可运行于端口 80 和 443。
+      </p>
+
+      <p>
+        &nbsp; &nbsp; <strong>TURN 与 TURNS</strong>：使用 TURN 完全安全，因为 Dayon! 会对所有流量进行端到端加密（RSA-4096，TLS 1.3）。
+      </p>
+
+      <h3>通过命令行让受助端（Assisted）发起连接</h3>
+
+      <p>
+        &nbsp; &nbsp; 可以通过命令行参数传入协助端（Assistant）的主机名或 IP 地址以及端口，其中 ah=主机或 IP 地址，ap=端口号：
+      </p>
+
+      <ul>
+        <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
+        <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
+        <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
+        <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
+        <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
+      </ul>
+
+      <p>
+        &nbsp; &nbsp; 如果用这些示例参数启动受助端（Assisted），它会直接连到主机「an.example.com」的「4242」端口。
+      </p>
+
+      <h3>使用配置文件配置 Dayon!</h3>
+      <p>
+        &nbsp; &nbsp; 从 v11.0.5 起，可以将连接参数写入 YAML 配置文件里。
+        <br><br>
+        &nbsp; &nbsp; YAML 里的配置会在每次启动时读取并生效，因此可以覆盖用户设置。用户仍可在程序里改设置，但只要有 YAML 配置，这些修改仅在本次运行期间有效。
+        <br><br>
+        &nbsp; &nbsp; YAML 配置主要适用于需要自托管令牌服务器（而不是使用公共令牌服务器）的组织，或者希望让受助端（Assisted）启动后自动连接到指定主机的用户。
+      </p>
+
+      <p>
+      <h4>受助端（Assisted）</h4>
+        <code><a href="assisted.yaml">assisted.yaml</a></code> 的结构非常简单：
+      </p>
+
+<pre>
+host: "an.example.com"
+port: 8080
+# autoConnect: false
+# tokenServerUrl: "https://example.org/token/"
+</pre>
+
+      <ul>
+        <li>若不想让受助端（Assisted）启动后立刻自动连接，在 <code>assisted.yaml</code> 里取消下面这行的注释：<br>
+          <code># autoConnect: false</code></li>
+        <li>若要让受助端（Assisted）使用非默认的公共令牌服务器，在 <code>assisted.yaml</code> 里取消下面这行的注释，并填入对应的 URL：<br>
+          <code># tokenServerUrl: https://example.org/token/</code><br>
+          <strong>重要：</strong>必须与协助端（Assistant）使用的令牌服务器保持一致！<br>
+          您还可以定义多个令牌服务器；在这种情况下，您可以在用户界面中选择要使用的令牌服务器。默认情况下，系统会使用第一个：<br>
+          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
+        </li>
+      </ul>
+
+      <p>
+      <h4>协助端（Assistant）</h4>
+      <code><a href="assistant.yaml">assistant.yaml</a></code> 的结构类似：
+      </p>
+      <ul>
+        <li>
+          若要让协助端（Assistant）使用非默认的公共令牌服务器，在 <code>assistant.yaml</code> 里取消下面这行的注释，并填入对应的 URL：<br>
+          <code># tokenServerUrl: https://example.org/token/</code><br>
+          <strong>重要：</strong>必须与受助端（Assisted）使用的令牌服务器保持一致！<br>
+          您还可以定义多个令牌服务器；在这种情况下，您可以在用户界面中选择要使用的令牌服务器。默认情况下，系统会使用第一个：<br>
+          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
+        </li>
+      </ul>
+      <p>
+        &nbsp; &nbsp; YAML 文件可以分别命名为 <code>assisted.yaml</code> 和 <code>assistant.yaml</code>，放在 Dayon! 主目录（即Dayon! 的配置目录）、用户目录，或与 <code>.jar</code> / <code>.exe</code> 同一目录。
+        若多处都有配置，按这个顺序生效（先找到的优先）。
+      </p>
+
+      <h3><a id="custom_token_server" class="no">如何运行自定义令牌服务器（RVS）</a></h3>
+
+      <p>
+        <h4>先决条件</h4>
+        <ul>
+          <li>PHP 7.4 或更高版本，并启用 SQLite 扩展</li>
+          <li>Web 服务器（Apache、Nginx 等）</li>
+        </ul>
+      </p>
+
+      <p>
+        <h4>设置</h4>
+        <ul>
+          <li>将 <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/index.php">index.php</a> 放入运行 PHP 和 SQLite 扩展的 Web 服务器目录</li>
+          <li>同时将空的 <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/dayon.db">dayon.db</a> 数据库文件放入同一目录，或让系统在首次生成令牌时自动创建</li>
+          <li>确保 Web 服务器对数据库文件具有写入权限</li>
+          <li>出于安全考虑，请确保无法下载数据库文件（例如使用 <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/.htaccess">.htaccess</a>）</li>
+        </ul>
+      </p>
+
+      <h3><a id="token_servers" class="no">公共令牌服务器</a></h3>
+
+      <p>
+        &nbsp; &nbsp; 下面是可供免费使用的公共令牌服务器列表。<br>
+        &nbsp; &nbsp; 点击链接可以检查令牌服务器是否可用。如果直接显示版本号，说明服务器正在运行。
+      </p>
+      <ul>
+          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
+          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
+          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
+          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>
+      </ul>
+      <p>
+        &nbsp; &nbsp; 想贡献一个 RVS 并将其加入列表？<a href="https://github.com/RetGal/Dayon/issues">请告诉我</a>！
+      </p>
+  </main>
+  <footer>
+    <p><a href="zh_index.html">Dayon!</a> &middot; 为家人和朋友提供远程协助.
+      <a href="https://opensource.org/license/GPL-3.0">GPL-3.0</a>
+      <a href="https://github.com/retgal/dayon">GitHub</a>
+      <a href="zh_privacy.html">隐私</a>
+    </p>
+  </footer>
+</body>
+</html>

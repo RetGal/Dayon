@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="description" content="Remote Support für Familie und Freunde."/>
+    <meta name="keywords" content="fernwartung, remote desktop, desktop sharing, remote support, remote desktop view, remote desktop java, screen capture java"/>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <title>Dayon! - Fernwartung für Familie und Freunde</title>
+    <link rel="stylesheet" type="text/css" href="style.css"/>
+    <link rel="shortcut icon" type="image/x-icon" href="favicon.ico"/>
+  </head>
+  <body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="de_index.html"><img src="dayon.png" alt="Dayon!"></a>
+      <nav class="site-nav" aria-label="Hauptmenü">
+        <a href="de_index.html">Home</a>
+        <a href="de_quickstart.html">Schnellstart</a>
+        <a href="de_settings.html">Einstellungen</a>
+        <a href="de_advanced.html" class="active">Erweitert</a>
+        <a href="de_download.html">Download</a>
+        <a href="de_support.html">Support</a>
+        <a href="de_privacy.html">Datenschutz</a>
+      </nav>
+      <nav class="lang-switch" aria-label="Language">
+        <a href="de_advanced.html" aria-current="page">DE</a>
+        <a href="fr_advanced.html">FR</a>
+        <a href="sv_advanced.html">SV</a>
+        <a href="zh_advanced.html" title="简体中文">汉语</a>
+        <a href="advanced.html">EN</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <h2>Erweitert</h2>
+
+      <h3>Private TURN-Server</h3>
+
+      <p>
+        Wenn sich beide Seiten hinter Symmetrischen NAT oder Carrier-Grade-NAT (CGNAT) befinden, kann die eingebaute STUN-Funktionalität keine Peer-to-Peer-Verbindung herstellen.
+        Private TURN-Server helfen in solchen Fällen. Sie können bis zu zwei verschiedene TURN-Server hinzufügen – sie werden <strong>nur auf der Seite des Assistenten</strong> benötigt.
+      </p>
+
+      <p>
+        <img src="assistant_turn_server.jpg" alt="Dayon! Assistent: TURN-Server"/>
+      </p>
+      Das Format lautet: <code>host:port:user:password</code> oder <code>[ipv6]:port:user:password</code>.
+
+      <p>
+        Sie müssen keinen eigenen TURN-Server betreiben; zum Beispiel bietet <a href="https://www.expressturn.com/" target="_blank">ExpressTURN</a> TURN-Server mit bis zu 1.000 GB Datenverkehr pro Monat kostenlos an!
+        Für besonders eingeschränkte Umgebungen gibt es auch einen Premium-Tarif mit Servern auf den Ports 80 und 443.
+      </p>
+
+      <p>
+          <strong>TURN vs TURNS</strong>: Die Verwendung von TURN ist unbedenklich, da Dayon! sämtliche Daten End-zu-End verschlüsselt (RSA-4096, TLS1.3).
+      </p>
+
+      <h3>Automatische Verbindung des Assistierten via Kommandozeilenparameter</h3>
+
+      <p>
+        Der Hostname oder IP-Adresse und der Port des Assistenten können via Kommandozeilenparameter übergeben werden; ah=Host oder IP-Adresse und ap=Portnummer:
+      </p>
+
+      <ul>
+        <li><code>dayon_assisted.sh ah=an.example.com ap=4242</code> (Linux/macOS)</li>
+        <li><code>dayon.assisted ah=an.example.com ap=4242</code> (Linux Snap)</li>
+        <li><code>./assisted.sh ah=an.example.com ap=4242</code> (Linux Quick Launch)</li>
+        <li><code>java -jar dayon.jar ah=an.example.com ap=4242</code> (Windows/Linux/macOS)</li>
+        <li><code>assisted.exe ah=an.example.com ap=4242</code> (Windows Quick Launch)</li>
+      </ul>
+
+      <p>
+        Wird der Assisterte mit diesen Parametern gestartet, so verbindet er sich ohne Rückfrage direkt mit dem angegebenen Host "an.example.com" und dem Port "4242".
+      </p>
+
+      <h3>Dayon! via Konfigurationsdatei konfigurieren</h3>
+      <p>
+        Seit Version v11.0.5, können die Verbindungsparameter in einer <code>YAML</code>-Datei hinterlegt werden.
+        <br><br>
+        Dadurch ist es möglich, Benutzereinstellungen zu überschreiben, da beim Start immer die Konfiguration aus der YAML gelesen und ausgewertet wird. Benutzer können zwar Änderungen innerhalb der Anwendung vornehmen, diese bleiben aber nur bis zum nächsten Start erhalten, wenn eine YAML-Konfiguration vorhanden ist.
+        <br><br>
+        Der primäre Anwendungsfall für YAML-Konfigurationen wäre für Organisationen, die einen selbst gehosteten Token-Server anstelle des öffentlichen Token-Servers verwenden möchten, oder einen bestimmten Host festlegen wollen, mit dem sich der Assistierte beim Start automatisch verbinden soll.
+      </p>
+
+      <p>
+      <h4>Assistierter</h4>
+        Die Struktur der <code><a href="assisted.yaml">assisted.yaml</a></code> ist äusserst einfach:
+      </p>
+<pre>
+host: "an.example.com"
+port: 8080
+# autoConnect: false
+# tokenServerUrl: https://example.org/token/
+</pre>
+
+      <p>
+      <ul>
+        <li>Will man verhindern, dass sich der Assistierte beim Start automatisch mit dem konfigurierten Assistenten verbindet, muss in <code>assisted.yaml</code> diese Zeile einkommentiert werden:<br>
+          <code># autoConnect: false</code>
+        </li>
+        <li>Soll der Assistierte hingegen fix einen alternativen Token-Server verwenden, so ist in <code>assisted.yaml</code> die folgende Zeile ein zu kommentieren und mit der URL des Token-Servers zu befüllen:<br>
+          <code># tokenServerUrl: https://example.org/token/</code><br>
+          <strong>Wichtig:</strong> Stellen Sie sicher, dass Sie auf der Seite des Assistierten denselben Token-Server eintagen, welcher auch vom beim Assistenten verwendet wird!<br>
+          Es können auch mehrere Token-Server definiert werden, in diesem Fall kann der zu verwendende Token-Server im UI ausgewählt werden. Standardmässig wird der erste verwendet:<br>
+          <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
+        </li>
+      </ul>
+      </p>
+
+      <p>
+      <h4>Assistent</h4>
+      Die <code><a href="assistant.yaml">assistant.yaml</a></code> ist ähnlich:
+      </p>
+
+      <p>
+        <ul>
+          <li>
+            Soll der Assistent fix einen alternativen Token-Server verwenden, so ist in <code>assistant.yaml</code>
+            die folgende Zeile ein zu kommentieren und mit der URL des Token-Servers zu befüllen:<br>
+            <code># tokenServerUrl: "https://example.org/token/"</code><br>
+            <strong>Wichtig:</strong> Stellen Sie sicher, dass Sie auf der Seite des Assistenten denselben Token-Server eintagen,
+            welcher auch vom beim Assistierten verwendet wird!<br>
+            Es können auch mehrere Token-Server definiert werden, in diesem Fall kann der zu verwendende Token-Server im UI ausgewählt werden. Standardmässig wird der erste verwendet:<br>
+            <code># backupTokenServerUrls: [https://example.com/rvs/,https://example.net/rvs/]</code>
+          </li>
+        </ul>
+
+        Diese YAML Datei(en) können unter dem Namen <code><a href="assisted.yaml">assisted.yaml</a></code> und
+        <code><a href="assistant.yaml">assistant.yaml</a></code> entweder im Dayon! Heimverzeichnis, im Benutzerverzeichnis,
+        oder im selben Verzeichnis wie die <code>.jar</code>, resp.<code>.exe</code> Datei abgelegt werden.
+        Diese Reihenfolge entspricht auch der Priorität, mit welcher Sie berücksichtigt werden, falls mehrere Konfigurationen existieren. (die erste gewinnt)<br>
+      </p>
+
+      <h3><a id="custom_token_server" class="no">Eigenen Token-Server (RVS) betreiben</a></h3>
+
+      <p>
+        <h4>Voraussetzungen</h4>
+        <ul>
+          <li>PHP 7.4 oder höher mit SQLite-Erweiterung</li>
+          <li>Webserver (Apache, Nginx usw.)</li>
+        </ul>
+      </p>
+
+      <p>
+        <h4>Einrichtung</h4>
+        <ul>
+          <li>Legen Sie die <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/index.php">index.php</a>-Datei in ein Verzeichnis eines PHP-Webservers mit SQLite-Erweiterung</li>
+          <li>Legen Sie auch die leere <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/dayon.db">dayon.db</a>-Datenbankdatei in dasselbe Verzeichnis oder lassen Sie sie beim ersten erzeugten Token automatisch erstellen</li>
+          <li>Der Webserver benötigt Schreibzugriff auf die Datenbankdatei</li>
+          <li>Aus Sicherheitsgründen darf die Datenbankdatei nicht heruntergeladen werden können (zum Beispiel mit einer <a href="https://raw.githubusercontent.com/RetGal/Dayon/master/rvs/.htaccess">.htaccess</a>-Datei)</li>
+        </ul>
+      </p>
+
+      <h3><a id="token_servers" class="no">Öffentliche Token-Server</a></h3>
+
+      <p>
+        Nachfolgend finden Sie eine Liste der verfügbaren öffentlichen Token-Server, die kostenlos genutzt werden können.<br>
+        Überprüfen Sie die Verfügbarkeit eines Token-Servers, indem Sie den entsprechenden Link anklicken. Wenn direkt eine Versionsnummer angezeigt wird, ist er aktiv.
+      <ul>
+          <li>[CH] <strong><a href="https://fensterkitt.ch/dayon/">https://fensterkitt.ch/dayon/</a></strong></li>
+          <li>[DE] <strong><a href="https://theater-courage.com/rvs/">https://theater-courage.com/rvs/</a></strong></li>
+          <li>[US] <strong><a href="https://dayon.helioho.st/rvs/">https://dayon.helioho.st/rvs/</a></strong></li>
+          <li>[FR] <strong><a href="https://dayon.alwaysdata.net/rvs/">https://dayon.alwaysdata.net/rvs/</a></strong></li>          
+      </ul>
+        Möchten Sie einen eigenen Token-Server betreiben und wollen Sie ihn in die Liste aufnehmen? <a href="https://github.com/RetGal/Dayon/issues">Lassen Sie es mich wissen</a>!
+      </p>
+  </main>
+  <footer>
+    <p><a href="de_index.html">Dayon!</a> &middot; Remote-Support für Familie und Freunde.
+      <a href="https://opensource.org/license/GPL-3.0">GPL-3.0</a>
+      <a href="https://github.com/retgal/dayon">GitHub</a>
+      <a href="de_privacy.html">Datenschutz</a>
+    </p>
+  </footer>
+</body>
+</html>
