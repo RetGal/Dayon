@@ -36,7 +36,7 @@
         <ice4j.version>3.2-24-g172f341</ice4j.version>
         <makeself.version>1.12.0</makeself.version>
         <junit.jupiter.version>6.1.3</junit.jupiter.version>
-        <mockito.core.version>5.24.0</mockito.core.version>
+        <mockito.core.version>5.25.0</mockito.core.version>
     </properties>
 
     <repositories>
