@@ -38,6 +38,15 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="19.0.2" date="2026-11-30">
+            <description>
+                <p>Changes in Humble Hustler II</p>
+                <ul>
+                    <li>Full custom TURN integration</li>
+                    <li>Hardening and fixes</li>
+                </ul>
+            </description>
+        </release>
         <release version="19.0.1" date="2026-11-18">
             <description>
                 <p>Changes in Humble Hustler I</p>
