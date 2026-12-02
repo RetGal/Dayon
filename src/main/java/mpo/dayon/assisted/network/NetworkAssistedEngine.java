@@ -214,6 +214,8 @@ public class NetworkAssistedEngine extends NetworkEngine
      * @return false if the token could not be resolved and the connection attempt must be aborted
      */
     private boolean resolveIncompleteToken() throws IOException {
+        // allow the async request initiated by the ui to update the token before firing another request
+        pause(30);
         if (token.getTokenString() == null || token.getPeerAddress() != null) {
             return true;
         }
