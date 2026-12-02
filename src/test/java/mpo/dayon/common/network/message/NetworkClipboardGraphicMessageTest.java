@@ -54,6 +54,27 @@ class NetworkClipboardGraphicMessageTest {
     }
 
     @Test
+    void marshallAndUnmarshallNullGracefully() throws IOException, ClassNotFoundException {
+        // given
+        final NetworkClipboardGraphicMessage message = new NetworkClipboardGraphicMessage(null);
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        final ObjectOutputStream out = new ObjectOutputStream(bytes);
+        message.marshall(out);
+        out.flush();
+
+        // when
+        final ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        NetworkClipboardGraphicMessage.installImageObjectInputFilter(in);
+        assertEquals(NetworkMessageType.CLIPBOARD_GRAPHIC, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
+        final NetworkClipboardGraphicMessage unmarshalled = NetworkClipboardGraphicMessage.unmarshall(in);
+
+        // then
+        assertEquals(NetworkMessageType.CLIPBOARD_GRAPHIC, unmarshalled.getType());
+        assertEquals(1, unmarshalled.getWireSize());
+        assertNull(unmarshalled.getGraphic());
+    }
+
+    @Test
     void unmarshallRejectsDisallowedClasses() throws IOException {
         // given
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

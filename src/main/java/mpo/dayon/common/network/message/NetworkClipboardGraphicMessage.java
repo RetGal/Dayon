@@ -20,10 +20,13 @@ public class NetworkClipboardGraphicMessage extends NetworkMessage {
                 : ObjectInputFilter.Status.REJECTED;
     };
 
-    private final TransferableImage payload;
-    private final int size;
+    private TransferableImage payload;
+    private int size;
 
     public NetworkClipboardGraphicMessage(TransferableImage payload) {
+        if (payload == null) {
+            return;
+        }
         this.payload = new TransferableImage(payload.getTransferData(DataFlavor.imageFlavor));
         // this is just a rather rough estimation
         this.size = payload.getTransferData(DataFlavor.imageFlavor).getData().getDataBuffer().getSize() * 4;
@@ -39,7 +42,7 @@ public class NetworkClipboardGraphicMessage extends NetworkMessage {
     }
 
     public TransferableImage getGraphic() {
-        return new TransferableImage(payload.getTransferData(DataFlavor.imageFlavor));
+        return payload != null ? new TransferableImage(payload.getTransferData(DataFlavor.imageFlavor)) : null;
     }
 
     @Override
