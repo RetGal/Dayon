@@ -29,7 +29,7 @@ public class NetworkClipboardGraphicMessage extends NetworkMessage {
         }
         this.payload = new TransferableImage(payload.getTransferData(DataFlavor.imageFlavor));
         // this is just a rather rough estimation
-        this.size = payload.getTransferData(DataFlavor.imageFlavor).getData().getDataBuffer().getSize() * 4;
+        this.size = payload.getTransferData(DataFlavor.imageFlavor) != null ? payload.getTransferData(DataFlavor.imageFlavor).getData().getDataBuffer().getSize() * 4 : 0;
     }
 
     public static void installImageObjectInputFilter(ObjectInputStream in) {
