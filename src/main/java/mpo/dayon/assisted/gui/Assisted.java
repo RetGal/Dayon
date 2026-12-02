@@ -473,8 +473,6 @@ public class Assisted implements Subscriber, ClipboardOwner {
             // 0 assistant 1 port 2 assistant_local 3 closed 4 rport 5 $assistant_ice
             String iceResponse = parts.length > 5 ? parts[5] : null;
             TOKEN.updateToken(assistantAddress, port, parts[2], parts[3].equals("0"), Integer.parseInt(parts[4]), iceResponse);
-        } else {
-            TOKEN.updateToken(assistantAddress, port, "", null, 0, null);
         }
         Log.debug(TOKEN.toString());
         return new NetworkAssistedEngineConfiguration(assistantAddress, port);
