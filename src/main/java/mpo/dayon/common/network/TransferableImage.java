@@ -23,7 +23,7 @@ public class TransferableImage implements Transferable, Serializable {
     private transient BufferedImage image;
 
     public TransferableImage(BufferedImage image) {
-        this.image = image.getSubimage(0, 0, image.getWidth(), image.getHeight());
+        this.image = image != null ? image.getSubimage(0, 0, image.getWidth(), image.getHeight()) : null;
     }
 
     private void writeObject(ObjectOutputStream out) throws IOException {
@@ -56,7 +56,7 @@ public class TransferableImage implements Transferable, Serializable {
         if (!DataFlavor.imageFlavor.equals(flavor)) {
             Log.error(new UnsupportedFlavorException(flavor).getMessage());
         }
-        return image.getSubimage(0, 0, image.getWidth(), image.getHeight());
+        return image != null ? image.getSubimage(0, 0, image.getWidth(), image.getHeight()) : null;
     }
 
     private static class LimitedInputStream extends FilterInputStream {

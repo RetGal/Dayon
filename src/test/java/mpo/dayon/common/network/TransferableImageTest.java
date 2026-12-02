@@ -47,6 +47,15 @@ class TransferableImageTest {
     }
 
     @Test
+    void handlesNullImageGracefully() {
+        // given
+        final TransferableImage transferable = new TransferableImage(null);
+
+        // when then
+        assertNull(transferable.getTransferData(DataFlavor.imageFlavor));
+    }
+
+    @Test
     void returnsTheImageForAnUnsupportedFlavor() {
         // given
         final TransferableImage transferable = new TransferableImage(image());
