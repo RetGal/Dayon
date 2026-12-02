@@ -471,7 +471,8 @@ public class Assisted implements Subscriber, ClipboardOwner {
         // maybe extract timestamps of open and closed as well?
         if (parts.length > 4) {
             // 0 assistant 1 port 2 assistant_local 3 closed 4 rport 5 $assistant_ice
-            TOKEN.updateToken(assistantAddress, port, parts[2], parts[3].equals("0"), Integer.parseInt(parts[4]), parts[5]);
+            String iceResponse = parts.length > 5 ? parts[5] : null;
+            TOKEN.updateToken(assistantAddress, port, parts[2], parts[3].equals("0"), Integer.parseInt(parts[4]), iceResponse);
         } else {
             TOKEN.updateToken(assistantAddress, port, "", null, 0, null);
         }
