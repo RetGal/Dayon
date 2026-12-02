@@ -614,7 +614,9 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 case CLIPBOARD_GRAPHIC:
                     final NetworkClipboardGraphicMessage clipboardGraphic = NetworkClipboardGraphicMessage.unmarshall(in);
                     fireOnMessageReceived(clipboardGraphic);
-                    setClipboardContents(clipboardGraphic.getGraphic().getTransferData(DataFlavor.imageFlavor), clipboardOwner);
+                    if (clipboardGraphic != null) {
+                        setClipboardContents(clipboardGraphic.getGraphic().getTransferData(DataFlavor.imageFlavor), clipboardOwner);
+                    }
                     fireOnClipboardReceived();
                     return true;
                 case PING:
