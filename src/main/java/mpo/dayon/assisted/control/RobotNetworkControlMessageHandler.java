@@ -5,10 +5,11 @@ import java.awt.Point;
 import java.awt.Robot;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import mpo.dayon.assisted.utils.ScreenUtilities;
@@ -16,19 +17,27 @@ import mpo.dayon.common.event.Subscriber;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.message.NetworkKeyControlMessage;
 import mpo.dayon.common.network.message.NetworkMouseControlMessage;
+import mpo.dayon.common.utils.SystemUtilities;
 
 import static java.awt.event.KeyEvent.*;
 
 public class RobotNetworkControlMessageHandler implements NetworkControlMessageHandler {
+	private static final int EXTENDED_KEY_CODE = 0x01000000;
+
+	private static final long NOTIFICATION_INTERVAL_MS = 10_000L;
+
 	private final Robot robot;
 
 	private final List<Subscriber> subscribers = new ArrayList<>();
 
-	private static final char UNIX_SEPARATOR_CHAR = '/';
-
 	private final Set<Integer> pressedKeys = new HashSet<>();
 
+	// sent key code => pressed key code (VK_UNDEFINED if typed as unicode)
+	private final Map<Integer, Integer> keyCodesOnPress = new HashMap<>();
+
 	private final Object keyLock = new Object();
+
+	private long lastNotificationTime;
 
 	public RobotNetworkControlMessageHandler() {
 		try {
@@ -49,6 +58,13 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 	}
 
 	private void shout(char bogusChar) {
+		final long now = System.currentTimeMillis();
+		if (now - lastNotificationTime < NOTIFICATION_INTERVAL_MS) {
+			// do not flood the user with a modal dialog for every character
+			Log.debug("Unable to type character '" + bogusChar + "'");
+			return;
+		}
+		lastNotificationTime = now;
 		subscribers.forEach(subscriber -> subscriber.digest(String.valueOf(bogusChar)));
 	}
 
@@ -58,6 +74,9 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 	@Override
 	public void handleMessage(NetworkMouseControlMessage message) {
 		final Point absoluteLocation = ScreenUtilities.toAbsoluteLocation(new Point(message.getX(), message.getY()));
+		// Move first, otherwise a press/release/wheel would be applied at the previous
+		// pointer location (press -> move -> release would even be a drag).
+		robot.mouseMove(absoluteLocation.x, absoluteLocation.y);
 		if (message.isPressed()) {
 			if (message.isButton1()) {
 				robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
@@ -77,7 +96,6 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 		} else if (message.isWheel()) {
 			robot.mouseWheel(message.getRotations());
 		}
-		robot.mouseMove(absoluteLocation.x, absoluteLocation.y);
 	}
 
 	/**
@@ -117,13 +135,14 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 				}
 			}
 			pressedKeys.clear();
+			keyCodesOnPress.clear();
 		}
 	}
 
 	private void pressKey(NetworkKeyControlMessage message) {
 		int keyCode = getMappedKeyCode(message);
 		if (keyCode != VK_UNDEFINED) {
-			if (keyCode == VK_ALT_GRAPH && File.separatorChar != UNIX_SEPARATOR_CHAR) {
+			if (keyCode == VK_ALT_GRAPH && SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
 				robot.keyPress(VK_CONTROL);
 				pressedKeys.add(VK_CONTROL);
 				robot.keyPress(VK_ALT);
@@ -135,6 +154,7 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 			try {
 				robot.keyPress(keyCode);
 				pressedKeys.add(keyCode);
+				keyCodesOnPress.put(message.getKeyCode(), keyCode);
 				return;
 			} catch (IllegalArgumentException ie) {
 				Log.debug("Proceeding with plan B");
@@ -147,36 +167,72 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 			pressedKeys.forEach(robot::keyRelease);
 			typeUnicode(dec);
 			pressedKeys.forEach(robot::keyPress);
+			keyCodesOnPress.put(message.getKeyCode(), VK_UNDEFINED);
 			return;
 		}
 		Log.warn("Undefined KeyChar " + message);
 	}
 
+	/**
+	 * The virtual key code sent by the assistant is layout dependent. Characters
+	 * which have a dedicated (layout independent) key code are mapped by their
+	 * character. Everything else is kept as is, except non latin characters which
+	 * have no injectable virtual key code - those are typed as unicode by the caller.
+	 */
 	private static int getMappedKeyCode(NetworkKeyControlMessage message) {
 		int keyCode = message.getKeyCode();
-		if (keyCode == VK_UNDEFINED || keyCode == VK_SHIFT || keyCode == VK_CONTROL || keyCode == VK_ALT || keyCode == VK_META || keyCode == VK_ALT_GRAPH) {
+		if (keyCode == VK_UNDEFINED || isModifier(keyCode) || isKeypad(keyCode)) {
 			return keyCode;
 		}
-		int extendedKeyCode = KeyEvent.getExtendedKeyCodeForChar(message.getKeyChar());
-		if (extendedKeyCode != 0 && keyCode != extendedKeyCode) {
+		char keyChar = message.getKeyChar();
+		if (keyChar == CHAR_UNDEFINED || Character.isISOControl(keyChar)) {
+			return keyCode;
+		}
+		int extendedKeyCode = KeyEvent.getExtendedKeyCodeForChar(keyChar);
+		if (extendedKeyCode >= EXTENDED_KEY_CODE) {
+			// e.g. cyrillic or greek - there is no virtual key code which could be
+			// pressed reliably, so let the caller type the character as unicode.
+			return VK_UNDEFINED;
+		}
+		if (isCharacterKey(extendedKeyCode) && keyCode != extendedKeyCode) {
 			Log.debug("%s mapped to [" + extendedKeyCode + "]", () -> String.valueOf(message));
 			return extendedKeyCode;
 		}
 		return keyCode;
 	}
 
+	private static boolean isModifier(int keyCode) {
+		return keyCode == VK_SHIFT || keyCode == VK_CONTROL || keyCode == VK_ALT || keyCode == VK_META || keyCode == VK_ALT_GRAPH
+				|| keyCode == VK_WINDOWS || keyCode == VK_CONTEXT_MENU;
+	}
+
+	private static boolean isKeypad(int keyCode) {
+		return keyCode >= VK_NUMPAD0 && keyCode <= VK_DIVIDE;
+	}
+
+	private static boolean isCharacterKey(int keyCode) {
+		return (keyCode >= VK_A && keyCode <= VK_Z) || (keyCode >= VK_0 && keyCode <= VK_9) || keyCode == VK_SPACE;
+	}
+
 	private void typeUnicode(int keyCode) {
-		if (File.separatorChar == UNIX_SEPARATOR_CHAR) {
-			typeLinuxUnicode(keyCode);
-			return;
+		switch (SystemUtilities.OS) {
+			case WINDOWS:
+				typeWindowsUnicode(keyCode);
+				break;
+			case MAC:
+				typeMacUnicode(keyCode);
+				break;
+			default:
+				typeLinuxUnicode(keyCode);
+				break;
 		}
-		typeWindowsUnicode(keyCode);
 	}
 
 	private void releaseKey(NetworkKeyControlMessage message) {
-		int keyCode = getMappedKeyCode(message);
+		final Integer keyCodeOnPress = keyCodesOnPress.remove(message.getKeyCode());
+		int keyCode = keyCodeOnPress != null ? keyCodeOnPress : getMappedKeyCode(message);
 		if (keyCode != VK_UNDEFINED) {
-			if (keyCode == VK_ALT_GRAPH && File.separatorChar != UNIX_SEPARATOR_CHAR) {
+			if (keyCode == VK_ALT_GRAPH && SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
 				robot.keyRelease(VK_ALT);
 				pressedKeys.remove(VK_ALT);
 				robot.keyRelease(VK_CONTROL);
@@ -197,7 +253,7 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 			}
 			return;
 		}
-		Log.warn("Undefined KeyCode " + message);
+		Log.debug("Undefined KeyCode %s", () -> String.valueOf(message));
 	}
 
 	/**
@@ -208,6 +264,20 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 		// simulate a numpad key press for each digit
 		for (int i = 3; i >= 0; --i) {
 			int code = keyCode / (int) (Math.pow(10, i)) % 10 + VK_NUMPAD0;
+			robot.keyPress(code);
+			robot.keyRelease(code);
+		}
+		robot.keyRelease(VK_ALT);
+	}
+
+	/**
+	 * Unicode characters are typed in hex on macOS ä => 00e4
+	 * Requires the "Unicode Hex Input" input source to be active.
+	 */
+	private void typeMacUnicode(int keyCode) {
+		robot.keyPress(VK_ALT);
+		for (char c : String.format("%04x", keyCode).toCharArray()) {
+			int code = Character.toUpperCase(c);
 			robot.keyPress(code);
 			robot.keyRelease(code);
 		}
