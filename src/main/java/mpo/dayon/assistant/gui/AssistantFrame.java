@@ -38,7 +38,7 @@ class AssistantFrame extends BaseFrame {
 
     private static final int DEFAULT_FACTOR = 1;
 
-    private static final char EMPTY_CHAR = ' ';
+    private static final char EMPTY_CHAR = CHAR_UNDEFINED;
 
     private static final BufferedImage INVISIBLE_CURSOR = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 

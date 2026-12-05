@@ -38,6 +38,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.cert.CertificateEncodingException;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -66,7 +67,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     private final NetworkScreenshotRequestMessageHandler screenshotRequestHandler;
     private final ClipboardOwner clipboardOwner;
     private final Listeners<NetworkAssistedEngineListener> listeners = new Listeners<>();
-    private final char osId = System.getProperty("os.name").toLowerCase().charAt(0);
+    private final char osId = System.getProperty("os.name").toLowerCase(Locale.ROOT).charAt(0);
     private final SecureRandom random = new SecureRandom();
     /**
      * One-way stop flag set by {@link #cancel()}. Unlike {@code cancelling}, it is never
@@ -214,8 +215,6 @@ public class NetworkAssistedEngine extends NetworkEngine
      * @return false if the token could not be resolved and the connection attempt must be aborted
      */
     private boolean resolveIncompleteToken() throws IOException {
-        // allow the async request initiated by the ui to update the token before firing another request
-        pause(30);
         if (token.getTokenString() == null || token.getPeerAddress() != null) {
             return true;
         }

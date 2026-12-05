@@ -5,6 +5,7 @@ import mpo.dayon.common.network.message.NetworkMouseControlMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.mockito.InOrder;
 
 import java.awt.*;
@@ -13,6 +14,7 @@ import java.awt.event.InputEvent;
 import static java.awt.event.KeyEvent.*;
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.PRESSED;
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.RELEASED;
+import static org.junit.jupiter.api.condition.OS.LINUX;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.Mockito.*;
 
@@ -73,7 +75,71 @@ class RobotNetworkControlMessageHandlerTest {
     }
 
     @Test
-    @DisabledOnOs(WINDOWS)
+    void testHandleMessageKeyPressNumpadIsNotMappedToTheTopRow() {
+        // given
+        NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, VK_NUMPAD1, '1');
+        // when
+        controlMessageHandler.handleMessage(message);
+        // then
+        verify(robot).keyPress(VK_NUMPAD1);
+        verify(robot, never()).keyPress(VK_1);
+    }
+
+    @Test
+    void testHandleMessageKeyPressShiftedPunctuationKeepsTheVirtualKeyCode() {
+        // given
+        // US layout: Shift+2 => '@'. VK_AT is not injectable on every platform, so the
+        // virtual key code of the assistant has to be kept (Shift is pressed as well).
+        NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, VK_2, '@');
+        // when
+        controlMessageHandler.handleMessage(message);
+        // then
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).keyPress(VK_2);
+        inOrder.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void testReleaseAllReleasesPressedKeysAndForgetsThem() {
+        // given
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_A, 'A'));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_B, 'B'));
+        // when
+        controlMessageHandler.releaseAll();
+        // then
+        verify(robot).keyRelease(VK_A);
+        verify(robot).keyRelease(VK_B);
+        // and a late RELEASED of an already released key is ignored
+        reset(robot);
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_A, 'A'));
+        verify(robot, never()).keyRelease(VK_A);
+    }
+
+    @Test
+    void testHandleMessageWindowsKeyWithSpaceCharIsNotMappedToSpace() {
+        // older assistants send ' ' with the toolbar Windows key
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_WINDOWS, ' '));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_WINDOWS, ' '));
+        verify(robot).keyPress(VK_WINDOWS);
+        verify(robot).keyRelease(VK_WINDOWS);
+        verify(robot, never()).keyPress(VK_SPACE);
+    }
+
+    @Test
+    void testHandleMessageReleaseUndoesItsPressEvenIfTheCharChanged() {
+        // AZERTY on Linux, shift + [&/1] => mapped to VK_1
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_AMPERSAND, '1'));
+        verify(robot).keyPress(VK_1);
+        // older assistants send the release char, here after shift was released
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_AMPERSAND, '&'));
+        verify(robot).keyRelease(VK_1);
+        reset(robot);
+        controlMessageHandler.releaseAll();
+        verify(robot, never()).keyRelease(anyInt());
+    }
+
+    @Test
+    @EnabledOnOs(LINUX)
     void testHandleMessageKeyPressAeAsUnicode() {
         // given
         NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, VK_UNDEFINED, 'ä');
@@ -109,7 +175,7 @@ class RobotNetworkControlMessageHandlerTest {
     }
 
     @Test
-    @DisabledOnOs(WINDOWS)
+    @EnabledOnOs(LINUX)
     void testHandleMessageKeyPressTurkishLowerSpecialSTypedOnNonTurkishAssistedAsUnicode() {
         // given
         NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, VK_UNDEFINED, 'ş');
@@ -136,7 +202,7 @@ class RobotNetworkControlMessageHandlerTest {
     }
 
     @Test
-    @DisabledOnOs(WINDOWS)
+    @EnabledOnOs(LINUX)
     void testHandleMessageKeyPressTurkishUpperSpecialSTypedOnNonTurkishAssistedAsUnicode() {
         // given
         NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, VK_UNDEFINED, 'Ş');
@@ -163,6 +229,35 @@ class RobotNetworkControlMessageHandlerTest {
     }
 
     @Test
+    @EnabledOnOs(LINUX)
+    void testHandleMessageKeyPressCyrillicTypedAsUnicode() {
+        // given
+        // a Windows assistant with a Cyrillic layout sends the extended key code
+        // 0x01000000 | char - there is no virtual key code which could be pressed
+        NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, 0x0100044F, 'я');
+        // when
+        controlMessageHandler.handleMessage(message);
+        // then
+        // 1103 as hex 44f - '4', '4', 'F' and finally ENTER are typed in that order
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).keyPress(VK_CONTROL);
+        inOrder.verify(robot).keyPress(VK_SHIFT);
+        inOrder.verify(robot).keyPress(VK_U);
+        inOrder.verify(robot).keyRelease(VK_U);
+        inOrder.verify(robot).keyRelease(VK_SHIFT);
+        inOrder.verify(robot).keyRelease(VK_CONTROL);
+        inOrder.verify(robot).keyPress(VK_4);
+        inOrder.verify(robot).keyRelease(VK_4);
+        inOrder.verify(robot).keyPress(VK_4);
+        inOrder.verify(robot).keyRelease(VK_4);
+        inOrder.verify(robot).keyPress(VK_F);
+        inOrder.verify(robot).keyRelease(VK_F);
+        inOrder.verify(robot).keyPress(VK_ENTER);
+        inOrder.verify(robot).keyRelease(VK_ENTER);
+        inOrder.verifyNoMoreInteractions();
+    }
+
+    @Test
     @DisabledIf(value = "java.awt.GraphicsEnvironment#isHeadless")
     void testHandleMessageMouseButtonPress1() {
         // given
@@ -170,8 +265,12 @@ class RobotNetworkControlMessageHandlerTest {
         // when
         controlMessageHandler.handleMessage(message);
         // then
-        verify(robot).mousePress(InputEvent.BUTTON1_DOWN_MASK);
-        verify(robot).mouseMove(6, 7);
+        // the pointer has to be moved before the button is pressed, otherwise the
+        // click would be applied at the previous location
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).mouseMove(6, 7);
+        inOrder.verify(robot).mousePress(InputEvent.BUTTON1_DOWN_MASK);
+        inOrder.verifyNoMoreInteractions();
     }
 
     @Test
@@ -182,8 +281,10 @@ class RobotNetworkControlMessageHandlerTest {
         // when
         controlMessageHandler.handleMessage(message);
         // then
-        verify(robot).mousePress(InputEvent.BUTTON2_DOWN_MASK);
-        verify(robot).mouseMove(4, 40);
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).mouseMove(4, 40);
+        inOrder.verify(robot).mousePress(InputEvent.BUTTON2_DOWN_MASK);
+        inOrder.verifyNoMoreInteractions();
     }
 
     @Test
@@ -194,8 +295,10 @@ class RobotNetworkControlMessageHandlerTest {
         // when
         controlMessageHandler.handleMessage(message);
         // then
-        verify(robot).mousePress(InputEvent.BUTTON3_DOWN_MASK);
-        verify(robot).mouseMove(19, 72);
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).mouseMove(19, 72);
+        inOrder.verify(robot).mousePress(InputEvent.BUTTON3_DOWN_MASK);
+        inOrder.verifyNoMoreInteractions();
     }
 
     @Test
@@ -206,8 +309,10 @@ class RobotNetworkControlMessageHandlerTest {
         // when
         controlMessageHandler.handleMessage(message);
         // then
-        verify(robot).mouseRelease(InputEvent.BUTTON2_DOWN_MASK);
-        verify(robot).mouseMove(4, 3);
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).mouseMove(4, 3);
+        inOrder.verify(robot).mouseRelease(InputEvent.BUTTON2_DOWN_MASK);
+        inOrder.verifyNoMoreInteractions();
     }
 
     @Test
@@ -218,7 +323,9 @@ class RobotNetworkControlMessageHandlerTest {
         // when
         controlMessageHandler.handleMessage(message);
         // then
-        verify(robot).mouseWheel(1);
-        verify(robot).mouseMove(3, 2);
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).mouseMove(3, 2);
+        inOrder.verify(robot).mouseWheel(1);
+        inOrder.verifyNoMoreInteractions();
     }
 }
