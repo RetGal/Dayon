@@ -274,19 +274,28 @@ class AssistantFrame extends BaseFrame {
         addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent ev) {
-                if (controlActivated.get()) {
-                    fireOnKeyReleased(-1, Character.MIN_VALUE);
-                    if (windowsKeyActivated.get()) {
-                        windowsKeyToggleButton.setSelected(false);
-                        windowsKeyActivated.set(!windowsKeyActivated.get());
-                    }
-                    if (ctrlKeyActivated.get()) {
-                        ctrlKeyToggleButton.setSelected(false);
-                        ctrlKeyActivated.set(!ctrlKeyActivated.get());
-                    }
-                }
+                releaseAllKeys();
             }
         });
+    }
+
+    /**
+     * Releases all keys which are still pressed on the assisted side, e.g. when the
+     * control mode is left or the focus/session is lost while a key is held down.
+     */
+    private void releaseAllKeys() {
+        if (!controlActivated.get()) {
+            return;
+        }
+        fireOnKeyReleased(-1, Character.MIN_VALUE);
+        resetKeyToggles();
+    }
+
+    private void resetKeyToggles() {
+        windowsKeyToggleButton.setSelected(false);
+        windowsKeyActivated.set(false);
+        ctrlKeyToggleButton.setSelected(false);
+        ctrlKeyActivated.set(false);
     }
 
     public void addListener(AssistantFrameListener listener) {
@@ -365,6 +374,7 @@ class AssistantFrame extends BaseFrame {
         final Action remoteControl = new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent ev) {
+                releaseAllKeys();
                 controlActivated.set(!controlActivated.get());
                 toggleCursorVisibility(controlActivated.get());
                 windowsKeyToggleButton.setEnabled(controlActivated.get());
@@ -660,7 +670,7 @@ class AssistantFrame extends BaseFrame {
     }
 
     private void disableControls() {
-        windowsKeyActivated.set(false);
+        resetKeyToggles();
         controlToggleButton.setEnabled(false);
         windowsKeyToggleButton.setEnabled(false);
         ctrlKeyToggleButton.setEnabled(false);

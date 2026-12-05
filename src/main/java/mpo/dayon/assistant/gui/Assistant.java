@@ -82,6 +82,8 @@ public class Assistant implements ClipboardOwner {
 
     private AssistantFrame frame;
 
+    private ControlEngine controlEngine;
+
     private AssistantConfiguration configuration;
 
     private NetworkAssistantEngineConfiguration networkConfiguration;
@@ -165,7 +167,8 @@ public class Assistant implements ClipboardOwner {
         }
         frame = new AssistantFrame(createAssistantActions(), counters, createLanguageSelection(), compatibilityModeActive.get(), networkEngine, tokenServerUrlsFromYaml);
         FatalErrorHandler.attachFrame(frame);
-        frame.addListener(new ControlEngine(networkEngine));
+        controlEngine = new ControlEngine(networkEngine);
+        frame.addListener(controlEngine);
         frame.setVisible(true);
     }
 
@@ -919,6 +922,9 @@ public class Assistant implements ClipboardOwner {
         @Override
         public void onDisconnecting() {
             sessionInterrupted = false;
+            if (controlEngine != null) {
+                controlEngine.reset();
+            }
             frame.onDisconnecting();
             networkConfiguration.setMonochromePeer(false);
         }
@@ -926,6 +932,9 @@ public class Assistant implements ClipboardOwner {
         @Override
         public void onTerminating() {
             sessionInterrupted = false;
+            if (controlEngine != null) {
+                controlEngine.reset();
+            }
             Log.info("Session got terminated by peer");
             frame.onTerminating();
             networkConfiguration.setMonochromePeer(false);

@@ -60,12 +60,12 @@ class AssistedFrame extends BaseFrame {
         toolbar.add(stopButton);
         toolbar.addSeparator();
         toolbar.add(connectionSettingsButton);
-        if (ScreenUtilities.getNumberOfScreens() > 1 || File.separatorChar == '\\') {
+        if (ScreenUtilities.getNumberOfScreens() > 1 || SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
             toolbar.addSeparator();
             if (ScreenUtilities.getNumberOfScreens() > 1) {
                 toolbar.addToggleAction(toggleMultiScreenCaptureAction);
             }
-            if (File.separatorChar == '\\') {
+            if (SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
                 toolbar.addAction(createShowUacSettingsAction());
             }
             toolbar.addSeparator();

@@ -91,7 +91,14 @@ public class ControlEngine implements AssistantFrameListener {
 	}
 
 	/**
-	 * Fix missing pair'd PRESSED event from RELEASED
+	 * Key code used to request the release of all keys still pressed
+	 */
+	private static final int RELEASE_ALL = -1;
+
+	/**
+	 * Remembers the keys which have been pressed so that only matching RELEASED events are sent
+	 * Only accessed from the executor thread - do not read or write it from the AWT
+	 * thread (a release event might be checked before its press event got executed).
 	 */
 	private final HashMap<Integer, Character> pressedKeys = new HashMap<>(4);
 
@@ -122,23 +129,52 @@ public class ControlEngine implements AssistantFrameListener {
 		// sure I should send the
 		// [Windows] key and the like (e.g.,CTRL-ALT-DEL, etc...) at all ...
 		// -------------------------------------------------------------------------------------------------------------
-		if (keyCode == -1) {
-			Log.warn(format("Got keyCode %s keyChar '%s' - releasing all keys", keyCode, keyChar));
-			for (Map.Entry<Integer, Character> entry : new ArrayList<>(pressedKeys.entrySet())) {
-				onKeyReleased(entry.getKey(), entry.getValue());
-			}
-			pressedKeys.clear();
-			return;
-		}
-
-		if (pressedKeys.containsKey(keyCode)) {
-			executor.execute(() -> {
-				pressedKeys.remove(keyCode);
-				network.sendKeyControl(new NetworkKeyControlMessage(RELEASED, keyCode, keyChar));
+		if (keyCode == RELEASE_ALL) {
+			Log.debug(format("Got keyCode %s keyChar '%s' - releasing all keys", keyCode, keyChar));
+			executor.execute(new Executable(executor) {
+				@Override
+				protected void execute() {
+					releaseAllKeys();
+				}
 			});
 			return;
 		}
-		Log.warn(format("Not releasing unpressed keyCode %s keyChar '%s'", keyCode, keyChar));
+
+		executor.execute(new Executable(executor) {
+			@Override
+			protected void execute() {
+				if (pressedKeys.containsKey(keyCode)) {
+					// press char: the release char may differ, e.g. shift released first
+					network.sendKeyControl(new NetworkKeyControlMessage(RELEASED, keyCode, pressedKeys.remove(keyCode)));
+					return;
+				}
+				Log.warn(format("Not releasing unpressed keyCode %s keyChar '%s'", keyCode, keyChar));
+			}
+		});
+	}
+
+	private void releaseAllKeys() {
+		try {
+			for (Map.Entry<Integer, Character> entry : new ArrayList<>(pressedKeys.entrySet())) {
+				network.sendKeyControl(new NetworkKeyControlMessage(RELEASED, entry.getKey(), entry.getValue()));
+			}
+		} finally {
+			pressedKeys.clear();
+		}
+	}
+
+	/**
+	 * Called when the session ends - not from the executor thread. Nothing is sent
+	 * as the connection is already gone: the assisted releases its keys on its own
+	 * when the session is torn down
+	 */
+	public void reset() {
+		executor.execute(new Executable(executor) {
+			@Override
+			protected void execute() {
+				pressedKeys.clear();
+			}
+		});
 	}
 
 }

@@ -2,6 +2,7 @@ package mpo.dayon.assisted.gui;
 
 import mpo.dayon.assisted.capture.CaptureEngine;
 import mpo.dayon.assisted.capture.RobotCaptureFactory;
+import mpo.dayon.assisted.control.NetworkControlMessageHandler;
 import mpo.dayon.assisted.control.RobotNetworkControlMessageHandler;
 import mpo.dayon.assisted.mouse.MouseEngine;
 import mpo.dayon.assisted.network.NetworkAssistedEngine;
@@ -67,6 +68,10 @@ public class Assisted implements Subscriber, ClipboardOwner {
     private MouseEngine mouseEngine;
 
     private NetworkAssistedEngine networkEngine;
+
+    private NetworkControlMessageHandler controlHandler;
+
+    private volatile CompletableFuture<Void> pendingConfiguration = CompletableFuture.completedFuture(null);
 
     private boolean coldStart = true;
 
@@ -135,10 +140,11 @@ public class Assisted implements Subscriber, ClipboardOwner {
     }
 
     private NetworkAssistedEngine createNetworkEngine() {
+        controlHandler = new RobotNetworkControlMessageHandler();
         return new NetworkAssistedEngine(
                 this::onCaptureEngineConfigured,
                 this::onCompressorEngineConfigured,
-                new RobotNetworkControlMessageHandler(),
+                controlHandler,
                 this::onClipboardRequested,
                 this::onScreenshotRequested,
                 this
@@ -235,7 +241,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
     }
 
     private void applyConnectionSettings(ConnectionSettingsDialog dialog) {
-        CompletableFuture.supplyAsync(() -> {
+        pendingConfiguration = CompletableFuture.supplyAsync(() -> {
             String tokenString = dialog.getToken().trim();
             if (!tokenString.isEmpty() && !tokenString.equals(TOKEN.getTokenString())) {
                 return processTokenConfiguration(tokenString);
@@ -257,8 +263,8 @@ public class Assisted implements Subscriber, ClipboardOwner {
     }
 
     private void applyNewConfiguration(NetworkAssistedEngineConfiguration newConfig) {
-        if (newConfig != null && !newConfig.getServerName().equals(networkConfiguration.getServerName())
-                || newConfig.getServerPort() != networkConfiguration.getServerPort()) {
+        if (newConfig != null && (!newConfig.getServerName().equals(networkConfiguration.getServerName())
+                || newConfig.getServerPort() != networkConfiguration.getServerPort())) {
             Log.debug("Applying new configuration: " + newConfig);
             networkConfiguration = newConfig;
             networkConfiguration.persist();
@@ -482,6 +488,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
         @Override
         protected String doInBackground() {
             if (isConfigured() && !isCancelled()) {
+                pendingConfiguration.exceptionally(e -> null).join();
                 networkEngine.configure(networkConfiguration);
                 networkEngine.connect(TOKEN, 7000);
             }
@@ -565,6 +572,9 @@ public class Assisted implements Subscriber, ClipboardOwner {
 
         @Override
         public void onDisconnecting() {
+            if (controlHandler != null) {
+                controlHandler.releaseAll();
+            }
             stopCaCoMoEngines();
             frame.onDisconnecting();
         }

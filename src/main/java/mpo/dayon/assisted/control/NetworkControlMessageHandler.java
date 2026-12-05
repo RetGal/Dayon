@@ -21,4 +21,9 @@ public interface NetworkControlMessageHandler extends NetworkMessageHandler {
 	 */
 	void subscribe(Subscriber listener);
 
+	/**
+	 * Releases all keys which are still pressed, e.g. when the session ends while a key is held down.
+	 */
+	void releaseAll();
+
 }
