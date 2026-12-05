@@ -10,6 +10,7 @@ import org.mockito.InOrder;
 
 import java.awt.*;
 import java.awt.event.InputEvent;
+import java.lang.reflect.Method;
 
 import static java.awt.event.KeyEvent.*;
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.PRESSED;
@@ -22,6 +23,26 @@ class RobotNetworkControlMessageHandlerTest {
 
     private final Robot robot = mock(Robot.class);
     private final RobotNetworkControlMessageHandler controlMessageHandler = new RobotNetworkControlMessageHandler(robot);
+
+    @Test
+    void testWindowsUnicodeFiveDecimalDigits() throws Exception {
+        Method typeWindowsUnicode = RobotNetworkControlMessageHandler.class
+                .getDeclaredMethod("typeWindowsUnicode", int.class);
+        typeWindowsUnicode.setAccessible(true);
+
+        typeWindowsUnicode.invoke(controlMessageHandler, 10000);
+
+        InOrder inOrder = inOrder(robot);
+        inOrder.verify(robot).keyPress(VK_ALT);
+        inOrder.verify(robot).keyPress(VK_NUMPAD1);
+        inOrder.verify(robot).keyRelease(VK_NUMPAD1);
+        for (int i = 0; i < 4; ++i) {
+            inOrder.verify(robot).keyPress(VK_NUMPAD0);
+            inOrder.verify(robot).keyRelease(VK_NUMPAD0);
+        }
+        inOrder.verify(robot).keyRelease(VK_ALT);
+        inOrder.verifyNoMoreInteractions();
+    }
 
     @Test
     void testHandleMessageKeyPress0() {
@@ -112,6 +133,49 @@ class RobotNetworkControlMessageHandlerTest {
         controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_ALT_GRAPH, CHAR_UNDEFINED));
         controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_2, '2'));
         verify(robot).keyPress(VK_2);
+    }
+
+    @Test
+    void testHandleMessageAltGraphReportedAsAltCharIsTypedAsUnicode() {
+        // de_CH on XWayland: AltGr arrives as VK_ALT (Mode_switch), AltGr+2 => '@'
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_ALT, CHAR_UNDEFINED));
+        reset(robot);
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_2, '@'));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_2, '@'));
+        verify(robot, never()).keyPress(VK_2);
+        verify(robot, never()).keyRelease(VK_2);
+        // Alt is released while typing the unicode and pressed again afterwards
+        verify(robot, atLeastOnce()).keyRelease(VK_ALT);
+    }
+
+    @Test
+    void testHandleMessageAltShortcutIsStillPressed() {
+        // Alt+F (menu) and Alt+- keep their key codes
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_ALT, CHAR_UNDEFINED));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_F, 'f'));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_MINUS, '-'));
+        verify(robot).keyPress(VK_F);
+        verify(robot).keyPress(VK_MINUS);
+    }
+
+    @Test
+    void testHandleMessagePunctuationKeyWithForeignCharIsTypedAsUnicode() {
+        // de_CH Shift+¨ => '!' arrives as VK_CLOSE_BRACKET
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_SHIFT, CHAR_UNDEFINED));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_CLOSE_BRACKET, '!'));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_CLOSE_BRACKET, '!'));
+        verify(robot, never()).keyPress(VK_CLOSE_BRACKET);
+        verify(robot, never()).keyRelease(VK_CLOSE_BRACKET);
+    }
+
+    @Test
+    void testHandleMessageKeysMatchingTheirCharAreStillPressed() {
+        // '-' on VK_MINUS and Shift+1 => '+' on a digit key
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_MINUS, '-'));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_SHIFT, CHAR_UNDEFINED));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_1, '+'));
+        verify(robot).keyPress(VK_MINUS);
+        verify(robot).keyPress(VK_1);
     }
 
     @Test

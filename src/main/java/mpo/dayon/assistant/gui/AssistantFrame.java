@@ -12,6 +12,7 @@ import mpo.dayon.common.monitoring.counter.Counter;
 import mpo.dayon.common.network.transport.SessionTransport;
 import mpo.dayon.common.network.transport.ice.IceSessionTransport;
 import mpo.dayon.common.utils.Language;
+import mpo.dayon.common.utils.SystemUtilities;
 import mpo.dayon.common.version.Version;
 
 import javax.swing.*;
@@ -72,6 +73,7 @@ class AssistantFrame extends BaseFrame {
     private final AtomicBoolean keepAspectRatioActivated = new AtomicBoolean(false);
     private final AtomicBoolean isImmutableWindowsSize = new AtomicBoolean(false);
     private final AtomicBoolean isToolbarAutohideActivated = new AtomicBoolean(false);
+    private final transient DeadKeyComposer deadKeyComposer = new DeadKeyComposer(this::fireOnKeyPressed, this::fireOnKeyReleased);
 
     private double xFactor = DEFAULT_FACTOR;
     private double yFactor = DEFAULT_FACTOR;
@@ -237,15 +239,25 @@ class AssistantFrame extends BaseFrame {
         addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent ev) {
+                Log.debug("keyPressed %s", () -> String.valueOf(ev));
                 if (controlActivated.get()) {
-                    fireOnKeyPressed(ev.getKeyCode(), ev.getKeyChar());
+                    deadKeyComposer.keyPressed(ev.getKeyCode(), ev.getExtendedKeyCode(), ev.getKeyChar(), ev.getKeyLocation());
                 }
             }
 
             @Override
             public void keyReleased(KeyEvent ev) {
+                Log.debug("keyReleased %s", () -> String.valueOf(ev));
                 if (controlActivated.get()) {
-                    fireOnKeyReleased(ev.getKeyCode(), ev.getKeyChar());
+                    deadKeyComposer.keyReleased(ev.getKeyCode(), ev.getKeyChar());
+                }
+            }
+
+            @Override
+            public void keyTyped(KeyEvent ev) {
+                Log.debug("keyTyped %s", () -> String.valueOf(ev));
+                if (controlActivated.get()) {
+                    deadKeyComposer.keyTyped(ev.getKeyChar());
                 }
             }
         });
@@ -288,6 +300,7 @@ class AssistantFrame extends BaseFrame {
             return;
         }
         fireOnKeyReleased(-1, Character.MIN_VALUE);
+        deadKeyComposer.reset();
         resetKeyToggles();
     }
 
@@ -589,7 +602,12 @@ class AssistantFrame extends BaseFrame {
             String infoMessage = format("%s%n%s", translate("outdated.msg1"), translate("outdated.msg2"));
             JOptionPane.showMessageDialog(this,  infoMessage, "", JOptionPane.INFORMATION_MESSAGE);
         }
-        if (!inputLocale.isEmpty() && !inputLocale.equals(InputContext.getInstance().getLocale().toString())) {
+        final boolean sameLayout = inputLocale.equals(InputContext.getInstance().getLocale().toString());
+        deadKeyComposer.reset();
+        // mac layouts differ from pc layouts of the same locale, the emulated AltGr (Ctrl+Alt) of a windows assisted
+        // does not reliably produce AltGr characters: these must be sent as characters
+        deadKeyComposer.setSameLayout(sameLayout && osId != 'm' && osId != 'w' && SystemUtilities.OS != SystemUtilities.Os.MAC);
+        if (!inputLocale.isEmpty() && !sameLayout) {
             String infoMessage = format("%s%n%s%n%s", translate("keyboardlayout.msg1", inputLocale), translate("keyboardlayout.msg2"), translate("keyboardlayout.msg3"));
             JOptionPane.showMessageDialog(this,  infoMessage, "", JOptionPane.INFORMATION_MESSAGE);
         }
@@ -604,6 +622,7 @@ class AssistantFrame extends BaseFrame {
 
     void onDisconnecting() {
         stopSessionTimer();
+        deadKeyComposer.reset();
         tabbedPane.setSelectedIndex(0);
     }
 
@@ -613,6 +632,7 @@ class AssistantFrame extends BaseFrame {
         actions.getResetAction().setEnabled(false);
         disableControls();
         stopSessionTimer();
+        deadKeyComposer.reset();
         tabbedPane.setSelectedIndex(0);
     }
 
