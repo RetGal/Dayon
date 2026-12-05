@@ -100,6 +100,21 @@ class RobotNetworkControlMessageHandlerTest {
     }
 
     @Test
+    void testHandleMessageAltGraphCharIsTypedAsUnicode() {
+        // de_CH layout: AltGr+2 => '@', pressing VK_2 with an emulated AltGr does not produce it
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_ALT_GRAPH, CHAR_UNDEFINED));
+        reset(robot);
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_2, '@'));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_2, '@'));
+        verify(robot, never()).keyPress(VK_2);
+        verify(robot, never()).keyRelease(VK_2);
+        // after AltGr is released, the key is pressed again
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(RELEASED, VK_ALT_GRAPH, CHAR_UNDEFINED));
+        controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_2, '2'));
+        verify(robot).keyPress(VK_2);
+    }
+
+    @Test
     void testReleaseAllReleasesPressedKeysAndForgetsThem() {
         // given
         controlMessageHandler.handleMessage(new NetworkKeyControlMessage(PRESSED, VK_A, 'A'));

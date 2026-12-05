@@ -37,6 +37,8 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 
 	private final Object keyLock = new Object();
 
+	private boolean altGraphPressed;
+
 	private long lastNotificationTime;
 
 	public RobotNetworkControlMessageHandler() {
@@ -136,11 +138,15 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 			}
 			pressedKeys.clear();
 			keyCodesOnPress.clear();
+			altGraphPressed = false;
 		}
 	}
 
 	private void pressKey(NetworkKeyControlMessage message) {
-		int keyCode = getMappedKeyCode(message);
+		int keyCode = getMappedKeyCode(message, altGraphPressed);
+		if (keyCode == VK_ALT_GRAPH) {
+			altGraphPressed = true;
+		}
 		if (keyCode != VK_UNDEFINED) {
 			if (keyCode == VK_ALT_GRAPH && SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
 				robot.keyPress(VK_CONTROL);
@@ -178,8 +184,10 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 	 * which have a dedicated (layout independent) key code are mapped by their
 	 * character. Everything else is kept as is, except non latin characters which
 	 * have no injectable virtual key code - those are typed as unicode by the caller.
+	 * The same applies to AltGr characters (e.g. de_CH AltGr+2 => '@'): pressing the
+	 * assistant's key code with an emulated AltGr does not reliably produce them.
 	 */
-	private static int getMappedKeyCode(NetworkKeyControlMessage message) {
+	private static int getMappedKeyCode(NetworkKeyControlMessage message, boolean altGraphPressed) {
 		int keyCode = message.getKeyCode();
 		if (keyCode == VK_UNDEFINED || isModifier(keyCode) || isKeypad(keyCode)) {
 			return keyCode;
@@ -192,6 +200,9 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 		if (extendedKeyCode >= EXTENDED_KEY_CODE) {
 			// e.g. cyrillic or greek - there is no virtual key code which could be
 			// pressed reliably, so let the caller type the character as unicode.
+			return VK_UNDEFINED;
+		}
+		if (altGraphPressed && !isCharacterKey(extendedKeyCode)) {
 			return VK_UNDEFINED;
 		}
 		if (isCharacterKey(extendedKeyCode) && keyCode != extendedKeyCode) {
@@ -230,7 +241,10 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 
 	private void releaseKey(NetworkKeyControlMessage message) {
 		final Integer keyCodeOnPress = keyCodesOnPress.remove(message.getKeyCode());
-		int keyCode = keyCodeOnPress != null ? keyCodeOnPress : getMappedKeyCode(message);
+		int keyCode = keyCodeOnPress != null ? keyCodeOnPress : getMappedKeyCode(message, altGraphPressed);
+		if (keyCode == VK_ALT_GRAPH) {
+			altGraphPressed = false;
+		}
 		if (keyCode != VK_UNDEFINED) {
 			if (keyCode == VK_ALT_GRAPH && SystemUtilities.OS == SystemUtilities.Os.WINDOWS) {
 				robot.keyRelease(VK_ALT);
