@@ -35,6 +35,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static java.awt.event.KeyEvent.VK_CAPS_LOCK;
 import static java.lang.String.format;
@@ -71,7 +72,8 @@ public class Assisted implements Subscriber, ClipboardOwner {
 
     private NetworkControlMessageHandler controlHandler;
 
-    private volatile CompletableFuture<Void> pendingConfiguration = CompletableFuture.completedFuture(null);
+    private final AtomicReference<CompletableFuture<Void>> pendingConfiguration =
+            new AtomicReference<>(CompletableFuture.completedFuture(null));
 
     private boolean coldStart = true;
 
@@ -241,7 +243,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
     }
 
     private void applyConnectionSettings(ConnectionSettingsDialog dialog) {
-        pendingConfiguration = CompletableFuture.supplyAsync(() -> {
+        pendingConfiguration.set(CompletableFuture.supplyAsync(() -> {
             String tokenString = dialog.getToken().trim();
             if (!tokenString.isEmpty() && !tokenString.equals(TOKEN.getTokenString())) {
                 return processTokenConfiguration(tokenString);
@@ -251,7 +253,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
                         Integer.parseInt(dialog.getPortNumber().trim())
                 );
             }
-        }).thenAcceptAsync(this::applyNewConfiguration);
+        }).thenAcceptAsync(this::applyNewConfiguration));
     }
 
     private NetworkAssistedEngineConfiguration processTokenConfiguration(String tokenString) {
@@ -480,7 +482,6 @@ public class Assisted implements Subscriber, ClipboardOwner {
             String iceResponse = parts.length > 5 ? parts[5] : null;
             TOKEN.updateToken(assistantAddress, port, parts[2], parts[3].equals("0"), Integer.parseInt(parts[4]), iceResponse);
         }
-        Log.debug(TOKEN.toString());
         return new NetworkAssistedEngineConfiguration(assistantAddress, port);
     }
 
@@ -488,7 +489,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
         @Override
         protected String doInBackground() {
             if (isConfigured() && !isCancelled()) {
-                pendingConfiguration.exceptionally(e -> null).join();
+                pendingConfiguration.get().exceptionally(e -> null).join();
                 networkEngine.configure(networkConfiguration);
                 networkEngine.connect(TOKEN, 7000);
             }
