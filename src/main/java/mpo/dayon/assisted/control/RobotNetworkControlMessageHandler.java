@@ -28,6 +28,8 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 
 	private final Set<Integer> pressedKeys = new HashSet<>();
 
+	private final Object keyLock = new Object();
+
 	public RobotNetworkControlMessageHandler() {
 		try {
 			robot = new Robot();
@@ -83,19 +85,38 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 	 */
 	@Override
 	public void handleMessage(NetworkKeyControlMessage message) {
-		if (message.isPressed()) {
-			try {
-				pressKey(message);
-			} catch (IllegalArgumentException ex) {
-				Log.error("Error while handling " + message);
-				shout(message.getKeyChar());
+		synchronized (keyLock) {
+			if (message.isPressed()) {
+				try {
+					pressKey(message);
+				} catch (IllegalArgumentException ex) {
+					Log.error("Error while handling " + message);
+					shout(message.getKeyChar());
+				}
+			} else if (message.isReleased()) {
+				try {
+					releaseKey(message);
+				} catch (IllegalArgumentException ex) {
+					Log.error("Error while handling " + message);
+				}
 			}
-		} else if (message.isReleased()) {
-			try {
-				releaseKey(message);
-			} catch (IllegalArgumentException ex) {
-				Log.error("Error while handling " + message);
+		}
+	}
+
+	/**
+	 * Releases all keys which are still pressed. Called from the GUI thread when the session ends
+	 */
+	@Override
+	public void releaseAll() {
+		synchronized (keyLock) {
+			for (Integer keyCode : new ArrayList<>(pressedKeys)) {
+				try {
+					robot.keyRelease(keyCode);
+				} catch (IllegalArgumentException ex) {
+					Log.warn("Error releasing KeyCode " + keyCode);
+				}
 			}
+			pressedKeys.clear();
 		}
 	}
 

@@ -23,6 +23,11 @@ import static mpo.dayon.common.utils.UnitUtilities.toByteSize;
 
 public final class SystemUtilities {
 
+    public enum Os {
+        WINDOWS, MAC, LINUX, OTHER
+    }
+
+    public static final Os OS = detectOs();
     public static final String JAVA_CLASS_PATH = "java.class.path";
     public static final String FLATPAK_BROWSER = "/app/bin/dayon.browser";
     // TURN server entry: host:port[:user[:pass]] or [ipv6]:port[:user[:pass]]
@@ -34,6 +39,20 @@ public final class SystemUtilities {
     private static final Pattern IPV4_REGEX = Pattern.compile("(\\d{1,3})");
 
     private SystemUtilities() {
+    }
+
+    private static Os detectOs() {
+        final String osName = getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (osName.startsWith("windows")) {
+            return Os.WINDOWS;
+        }
+        if (osName.startsWith("mac") || osName.startsWith("darwin")) {
+            return Os.MAC;
+        }
+        if (osName.contains("nux") || osName.contains("nix") || osName.contains("aix")) {
+            return Os.LINUX;
+        }
+        return Os.OTHER;
     }
 
     public static URI getQuickStartURI(String quickstartPage, String section) {
