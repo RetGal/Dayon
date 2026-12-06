@@ -604,9 +604,7 @@ class AssistantFrame extends BaseFrame {
         }
         final boolean sameLayout = inputLocale.equals(InputContext.getInstance().getLocale().toString());
         deadKeyComposer.reset();
-        // mac layouts differ from pc layouts of the same locale, the emulated AltGr (Ctrl+Alt) of a windows assisted
-        // does not reliably produce AltGr characters: these must be sent as characters
-        deadKeyComposer.setSameLayout(sameLayout && osId != 'm' && osId != 'w' && SystemUtilities.OS != SystemUtilities.Os.MAC);
+        deadKeyComposer.setSameLayout(sameLayout && sameOs(osId));
         if (!inputLocale.isEmpty() && !sameLayout) {
             String infoMessage = format("%s%n%s%n%s", translate("keyboardlayout.msg1", inputLocale), translate("keyboardlayout.msg2"), translate("keyboardlayout.msg3"));
             JOptionPane.showMessageDialog(this,  infoMessage, "", JOptionPane.INFORMATION_MESSAGE);
@@ -618,6 +616,11 @@ class AssistantFrame extends BaseFrame {
         });
         sessionTimer.start();
         tabbedPane.setSelectedIndex(1);
+    }
+
+    private boolean sameOs(char assistedOsId) {
+        return SystemUtilities.OS != SystemUtilities.Os.OTHER
+                && assistedOsId == Character.toLowerCase(SystemUtilities.OS.name().charAt(0));
     }
 
     void onDisconnecting() {
