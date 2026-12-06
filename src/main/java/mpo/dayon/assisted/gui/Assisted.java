@@ -2,7 +2,6 @@ package mpo.dayon.assisted.gui;
 
 import mpo.dayon.assisted.capture.CaptureEngine;
 import mpo.dayon.assisted.capture.RobotCaptureFactory;
-import mpo.dayon.assisted.control.NetworkControlMessageHandler;
 import mpo.dayon.assisted.control.RobotNetworkControlMessageHandler;
 import mpo.dayon.assisted.mouse.MouseEngine;
 import mpo.dayon.assisted.network.NetworkAssistedEngine;
@@ -69,8 +68,6 @@ public class Assisted implements Subscriber, ClipboardOwner {
     private MouseEngine mouseEngine;
 
     private NetworkAssistedEngine networkEngine;
-
-    private NetworkControlMessageHandler controlHandler;
 
     private final AtomicReference<CompletableFuture<Void>> pendingConfiguration =
             new AtomicReference<>(CompletableFuture.completedFuture(null));
@@ -142,11 +139,10 @@ public class Assisted implements Subscriber, ClipboardOwner {
     }
 
     private NetworkAssistedEngine createNetworkEngine() {
-        controlHandler = new RobotNetworkControlMessageHandler();
         return new NetworkAssistedEngine(
                 this::onCaptureEngineConfigured,
                 this::onCompressorEngineConfigured,
-                controlHandler,
+                new RobotNetworkControlMessageHandler(),
                 this::onClipboardRequested,
                 this::onScreenshotRequested,
                 this
@@ -573,9 +569,6 @@ public class Assisted implements Subscriber, ClipboardOwner {
 
         @Override
         public void onDisconnecting() {
-            if (controlHandler != null) {
-                controlHandler.releaseAll();
-            }
             stopCaCoMoEngines();
             frame.onDisconnecting();
         }

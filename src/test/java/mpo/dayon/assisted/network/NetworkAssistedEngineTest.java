@@ -1,5 +1,6 @@
 package mpo.dayon.assisted.network;
 
+import mpo.dayon.assisted.control.NetworkControlMessageHandler;
 import mpo.dayon.common.network.Token;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,5 +97,18 @@ class NetworkAssistedEngineTest {
 
         // then
         verify(listener).onDisconnecting();
+    }
+
+    @Test
+    void testCancelReleasesPressedKeys() {
+        // given
+        final NetworkControlMessageHandler controlHandler = mock(NetworkControlMessageHandler.class);
+        engine = new NetworkAssistedEngine(null, null, controlHandler, null, null, null);
+
+        // when
+        engine.cancel();
+
+        // then
+        verify(controlHandler).releaseAll();
     }
 }

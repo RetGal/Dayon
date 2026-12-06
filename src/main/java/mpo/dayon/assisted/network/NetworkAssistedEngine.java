@@ -651,9 +651,19 @@ public class NetworkAssistedEngine extends NetworkEngine
     public void cancel() {
         Log.info("Cancelling the network assisted engine...");
         stopRequested.set(true);
+        releasePressedKeys();
         closeConnections();
         fireOnDisconnecting();
         cleanUpUpnp();
+    }
+
+    /**
+     * Releases the keys which the assistant pressed and did not release before the session ended
+     */
+    private void releasePressedKeys() {
+        if (controlHandler != null) {
+            controlHandler.releaseAll();
+        }
     }
 
     private void cleanUpUpnp() {
@@ -676,6 +686,7 @@ public class NetworkAssistedEngine extends NetworkEngine
                 processNetworkMessages();
             }
         } catch (IOException ex) {
+            releasePressedKeys();
             final boolean cancelled = isCancelled();
             closeConnections();
             if (cancelled) {

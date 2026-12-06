@@ -914,6 +914,9 @@ public class Assistant implements ClipboardOwner {
         @Override
         public void onSessionInterrupted() {
             sessionInterrupted = true;
+            if (controlEngine != null) {
+                controlEngine.reset();
+            }
         }
 
         /**
@@ -943,6 +946,9 @@ public class Assistant implements ClipboardOwner {
         @Override
         public void onIOError(IOException error) {
             sessionInterrupted = false;
+            if (controlEngine != null) {
+                controlEngine.reset();
+            }
             frame.onIOError(error);
             networkConfiguration.setMonochromePeer(false);
         }
