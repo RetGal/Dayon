@@ -88,8 +88,8 @@ class DeadKeyComposer {
     }
 
     /**
-     * Same layout (and OS): AltGr + letter or digit is pressed as is on the assisted side (no character sent).
-     * Different layouts (or OS): AltGr + punctuation key is typed as unicode.
+     * Same layout: AltGr + letter or digit is pressed as is on the assisted side (no character sent).
+     * Different layouts: AltGr + punctuation key is typed as unicode.
      */
     void setSameLayout(boolean sameLayout) {
         this.sameLayout = sameLayout;
