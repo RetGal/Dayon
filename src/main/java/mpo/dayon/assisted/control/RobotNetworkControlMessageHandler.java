@@ -17,6 +17,7 @@ import mpo.dayon.common.event.Subscriber;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.message.NetworkKeyControlMessage;
 import mpo.dayon.common.network.message.NetworkMouseControlMessage;
+import mpo.dayon.common.utils.CapsLock;
 import mpo.dayon.common.utils.SystemUtilities;
 
 import static java.awt.event.KeyEvent.*;
@@ -38,6 +39,9 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 	private final Object keyLock = new Object();
 
 	private long lastNotificationTime;
+
+	// Caps Lock state of the assisted before the first forced synchronisation (null until then)
+	private Boolean capsLockStateBeforeSession;
 
 	public RobotNetworkControlMessageHandler() {
 		try {
@@ -104,6 +108,9 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 	@Override
 	public void handleMessage(NetworkKeyControlMessage message) {
 		synchronized (keyLock) {
+			if (message.isCapsLockState()) {
+				setCapsLock(message.isCapsLockOn());
+			}
 			if (message.isPressed()) {
 				try {
 					pressKey(message);
@@ -118,6 +125,16 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 					Log.error("Error while handling " + message);
 				}
 			}
+		}
+	}
+
+	private void setCapsLock(boolean capsLockOn) {
+		if (capsLockStateBeforeSession == null) {
+			// remember the assisted's own state before forcing the assistant's one
+			capsLockStateBeforeSession = CapsLock.state();
+		}
+		if (CapsLock.set(capsLockOn, robot)) {
+			Log.debug("Setting Caps Lock to %s", () -> String.valueOf(capsLockOn));
 		}
 	}
 
@@ -136,6 +153,18 @@ public class RobotNetworkControlMessageHandler implements NetworkControlMessageH
 			}
 			pressedKeys.clear();
 			keyCodesOnPress.clear();
+			restoreCapsLock();
+		}
+	}
+
+	/**
+	 * The Caps Lock state has been forced during the session - restore the assisted's own
+	 * one so that its local keyboard behaves as before once the session is over.
+	 */
+	private void restoreCapsLock() {
+		if (capsLockStateBeforeSession != null) {
+			CapsLock.set(capsLockStateBeforeSession, robot);
+			capsLockStateBeforeSession = null;
 		}
 	}
 

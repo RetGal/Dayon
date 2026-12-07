@@ -14,6 +14,10 @@ public class NetworkKeyControlMessage extends NetworkMessage {
 
 	private static final int RELEASED = 1 << 1;
 
+	private static final int CAPS_LOCK_STATE = 1 << 2;
+
+	private static final int CAPS_LOCK_ON = 1 << 3;
+
 	private final int info;
 
 	private final int keyCode;
@@ -28,6 +32,18 @@ public class NetworkKeyControlMessage extends NetworkMessage {
 		this.info = info;
 		this.keyCode = keyCode;
 		this.keyChar = keyChar;
+	}
+
+	/**
+	 * Caps Lock state to apply before the key event - ignored by legacy peers
+	 *
+	 * @param on the Caps Lock state or {@code null} when it is unknown
+	 */
+	public NetworkKeyControlMessage withCapsLock(Boolean on) {
+		if (on == null) {
+			return this;
+		}
+		return new NetworkKeyControlMessage(info | CAPS_LOCK_STATE | (on ? CAPS_LOCK_ON : 0), keyCode, keyChar);
 	}
 
 	@Override
@@ -49,6 +65,14 @@ public class NetworkKeyControlMessage extends NetworkMessage {
 
 	public boolean isReleased() {
 		return (info & RELEASED) == RELEASED;
+	}
+
+	public boolean isCapsLockState() {
+		return (info & CAPS_LOCK_STATE) == CAPS_LOCK_STATE;
+	}
+
+	public boolean isCapsLockOn() {
+		return (info & CAPS_LOCK_ON) == CAPS_LOCK_ON;
 	}
 
 	@Override
@@ -76,7 +100,10 @@ public class NetworkKeyControlMessage extends NetworkMessage {
 
 	private String toStringPressed() {
 		if (isPressed()) {
-			return "PRESSED";
+			if (!isCapsLockState()) {
+				return "PRESSED";
+			}
+			return isCapsLockOn() ? "PRESSED CAPS_LOCK_ON" : "PRESSED CAPS_LOCK_OFF";
 		}
 
 		if (isReleased()) {
