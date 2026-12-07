@@ -2,6 +2,7 @@ package mpo.dayon.assisted.control;
 
 import mpo.dayon.common.network.message.NetworkKeyControlMessage;
 import mpo.dayon.common.network.message.NetworkMouseControlMessage;
+import mpo.dayon.common.utils.CapsLock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -17,6 +18,7 @@ import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.RELEASED;
 import static org.junit.jupiter.api.condition.OS.LINUX;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.*;
 
 class RobotNetworkControlMessageHandlerTest {
@@ -42,6 +44,19 @@ class RobotNetworkControlMessageHandlerTest {
         }
         inOrder.verify(robot).keyRelease(VK_ALT);
         inOrder.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void testHandleMessageKeyPressWithMatchingCapsLockStateDoesNotToggleIt() {
+        // given: the state the assisted already has, so no Caps Lock press is expected
+        Boolean capsLockOn = CapsLock.state();
+        assumeTrue(capsLockOn != null, "Caps Lock state is not supported");
+        NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, VK_A, 'A').withCapsLock(capsLockOn);
+        // when
+        controlMessageHandler.handleMessage(message);
+        // then
+        verify(robot, never()).keyPress(VK_CAPS_LOCK);
+        verify(robot).keyPress(VK_A);
     }
 
     @Test

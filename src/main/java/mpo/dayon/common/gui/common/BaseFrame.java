@@ -32,7 +32,6 @@ import mpo.dayon.common.preference.Preferences;
 import mpo.dayon.common.version.Version;
 
 import static java.awt.GridBagConstraints.HORIZONTAL;
-import static java.awt.event.KeyEvent.VK_CAPS_LOCK;
 import static java.lang.String.format;
 import static javax.swing.SwingUtilities.invokeLater;
 import static mpo.dayon.common.babylon.Babylon.translate;
@@ -93,6 +92,8 @@ public abstract class BaseFrame extends JFrame {
     private StatusBar statusBar;
 
     private final Cursor handCursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
+
+    private transient Timer statusBarTimer;
 
     private transient Action preExitAction;
 
@@ -203,13 +204,18 @@ public abstract class BaseFrame extends JFrame {
         statusBar.add(Box.createHorizontalStrut(10));
         add(statusBar, BorderLayout.SOUTH);
         this.statusBar = statusBar;
-        updateStatusBarIndicators();
-        new Timer(3000, e -> updateStatusBarIndicators()).start();
+        updateInputLocale();
+        statusBarTimer = new Timer(3000, e -> updateInputLocale());
+        statusBarTimer.start();
     }
 
-    private void updateStatusBarIndicators() {
-        updateInputLocale();
-        updateCapsLockState();
+    @Override
+    public void dispose() {
+        if (statusBarTimer != null) {
+            statusBarTimer.stop();
+            statusBarTimer = null;
+        }
+        super.dispose();
     }
 
     private JButton addAction(Action action) {
@@ -240,13 +246,6 @@ public abstract class BaseFrame extends JFrame {
         String currentKeyboardLayout = InputContext.getInstance().getLocale().toString();
         if (!currentKeyboardLayout.equals(statusBar.getKeyboardLayout())) {
             statusBar.setKeyboardLayout(currentKeyboardLayout);
-        }
-    }
-
-    private void updateCapsLockState() {
-        boolean currentCapsLockState = Toolkit.getDefaultToolkit().getLockingKeyState(VK_CAPS_LOCK);
-        if (currentCapsLockState != statusBar.isCapsLockOn()) {
-            statusBar.setCapsLockIndicator(currentCapsLockState);
         }
     }
 

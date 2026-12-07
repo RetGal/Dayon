@@ -70,6 +70,22 @@ class NetworkKeyControlMessageTest {
     }
 
     @Test
+    void pressedWithCapsLockStateIsStillPressed() throws IOException {
+        // given, when
+        NetworkKeyControlMessage message = roundTrip(new NetworkKeyControlMessage(NetworkKeyControlMessage.KeyState.PRESSED, 65, 'A').withCapsLock(true));
+
+        // then
+        // an older peer only looks at the pressed bit and keeps working
+        assertTrue(message.isPressed());
+        assertFalse(message.isReleased());
+        assertTrue(message.isCapsLockState());
+        assertTrue(message.isCapsLockOn());
+        assertEquals(65, message.getKeyCode());
+        assertEquals('A', message.getKeyChar());
+        assertEquals("PRESSED CAPS_LOCK_ON [65] [A]", message.toString());
+    }
+
+    @Test
     void marshallWritesTheProtocolFrame() throws IOException {
         // given
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

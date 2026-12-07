@@ -36,7 +36,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static java.awt.event.KeyEvent.VK_CAPS_LOCK;
 import static java.lang.String.format;
 import static java.lang.String.valueOf;
 import static mpo.dayon.assisted.network.NetworkAssistedEngine.resolveToken;
@@ -517,7 +516,6 @@ public class Assisted implements Subscriber, ClipboardOwner {
             if (compressorEngine != null) {
                 compressorEngine.reset();
             }
-            capsOff();
             frame.onConnecting(serverName, serverPort);
         }
 
@@ -593,25 +591,6 @@ public class Assisted implements Subscriber, ClipboardOwner {
             networkConfiguration = configuration;
             updateTokenServerUrl(configuration.getTokenServerUrl());
             frame.resetConnectionIndicators();
-        }
-
-        private void capsOff() {
-            if (!Toolkit.getDefaultToolkit().getLockingKeyState(VK_CAPS_LOCK)) {
-                return;
-            }
-            Log.info("Caps Lock is on, turning it off");
-            try {
-                Toolkit.getDefaultToolkit().setLockingKeyState(VK_CAPS_LOCK, false);
-            } catch (UnsupportedOperationException e) {
-                try {
-                    Robot robot = new Robot();
-                    robot.keyPress(VK_CAPS_LOCK);
-                    robot.delay(10);
-                    robot.keyRelease(VK_CAPS_LOCK);
-                } catch (AWTException ex) {
-                    throw new IllegalStateException("Could not initialize the AWT robot!", ex);
-                }
-            }
         }
     }
 }
