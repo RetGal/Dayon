@@ -14,7 +14,9 @@ import mpo.dayon.common.concurrent.Executable;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.message.NetworkKeyControlMessage;
 import mpo.dayon.common.network.message.NetworkMouseControlMessage;
+import mpo.dayon.common.utils.CapsLock;
 
+import static java.awt.event.KeyEvent.VK_CAPS_LOCK;
 import static java.lang.String.format;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.PRESSED;
@@ -111,9 +113,16 @@ public class ControlEngine implements AssistantFrameListener {
 			@Override
 			protected void execute() {
 				pressedKeys.put(keyCode, keyChar);
-				network.sendKeyControl(new NetworkKeyControlMessage(PRESSED, keyCode, keyChar));
+				network.sendKeyControl(new NetworkKeyControlMessage(PRESSED, keyCode, keyChar).withCapsLock(capsLockState(keyCode, keyChar)));
 			}
 		});
+	}
+
+	private static Boolean capsLockState(final int keyCode, final char keyChar) {
+		if (keyCode == VK_CAPS_LOCK || !Character.isLetter(keyChar)) {
+			return null;
+		}
+		return CapsLock.state();
 	}
 
 	/**
