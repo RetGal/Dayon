@@ -109,16 +109,20 @@ public class ControlEngine implements AssistantFrameListener {
 	 */
 	@Override
 	public void onKeyPressed(final int keyCode, final char keyChar) {
-		// The Caps Lock key itself is skipped: its state is ambiguous while being pressed
-		final NetworkKeyControlMessage message = new NetworkKeyControlMessage(PRESSED, keyCode, keyChar)
-				.withCapsLock(keyCode == VK_CAPS_LOCK ? null : CapsLock.state());
 		executor.execute(new Executable(executor) {
 			@Override
 			protected void execute() {
 				pressedKeys.put(keyCode, keyChar);
-				network.sendKeyControl(message);
+				network.sendKeyControl(new NetworkKeyControlMessage(PRESSED, keyCode, keyChar).withCapsLock(capsLockState(keyCode, keyChar)));
 			}
 		});
+	}
+
+	private static Boolean capsLockState(final int keyCode, final char keyChar) {
+		if (keyCode == VK_CAPS_LOCK || !Character.isLetter(keyChar)) {
+			return null;
+		}
+		return CapsLock.state();
 	}
 
 	/**

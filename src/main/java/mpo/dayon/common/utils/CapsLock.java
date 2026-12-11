@@ -16,8 +16,7 @@ public final class CapsLock {
     public static Boolean state() {
         try {
             return Toolkit.getDefaultToolkit().getLockingKeyState(VK_CAPS_LOCK);
-        } catch (UnsupportedOperationException | AWTError ex) {
-            // also covers HeadlessException
+        } catch (UnsupportedOperationException | AWTError | LinkageError ex) {
             return null;
         }
     }
