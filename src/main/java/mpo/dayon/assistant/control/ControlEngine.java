@@ -118,6 +118,7 @@ public class ControlEngine implements AssistantFrameListener {
 		});
 	}
 
+	@SuppressWarnings("squid:S2447") // this is exacly why Boolean and not boolean is returned here..
 	private static Boolean capsLockState(final int keyCode, final char keyChar) {
 		if (keyCode == VK_CAPS_LOCK || !Character.isLetter(keyChar)) {
 			return null;

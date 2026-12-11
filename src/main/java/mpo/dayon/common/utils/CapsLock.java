@@ -13,6 +13,7 @@ public final class CapsLock {
     private CapsLock() {
     }
 
+   @SuppressWarnings("squid:S2447") // this is exacly why Boolean and not boolean is returned here..
     public static Boolean state() {
         try {
             return Toolkit.getDefaultToolkit().getLockingKeyState(VK_CAPS_LOCK);
