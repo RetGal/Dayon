@@ -31,12 +31,14 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
 import java.awt.image.ImagingOpException;
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -317,11 +319,38 @@ public class Assistant implements ClipboardOwner {
     }
 
     private Action createRemoteClipboardUpdateAction() {
-        return createSimpleAction(this::sendLocalClipboard, "clipboard.setRemote", ImageNames.UP, true);
+        final Action action = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent ev) {
+                final JButton button = (JButton) ev.getSource();
+                final JPopupMenu options = new JPopupMenu();
+
+                final JMenuItem sendClipboard = new JMenuItem(translate("clipboard.send.clipboard"));
+                sendClipboard.addActionListener(event -> ClipboardDispatcher.sendClipboard(networkEngine, frame, Assistant.this));
+                options.add(sendClipboard);
+
+                final JMenuItem sendFiles = new JMenuItem(translate("clipboard.send.files"));
+                sendFiles.addActionListener(event -> sendLocalFiles());
+                options.add(sendFiles);
+
+                options.show(button, 1, button.getHeight());
+            }
+        };
+        action.setEnabled(true);
+        action.putValue(Action.SHORT_DESCRIPTION, translate("clipboard.setRemote"));
+        action.putValue(Action.SMALL_ICON, getOrCreateIcon(ImageNames.UP));
+        return action;
     }
 
-    private void sendLocalClipboard() {
-        ClipboardDispatcher.sendClipboard(networkEngine, frame, this);
+    private void sendLocalFiles() {
+        final JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setMultiSelectionEnabled(true);
+        fileChooser.setDialogTitle(translate("clipboard.send.files"));
+        if (fileChooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        final List<File> selectedFiles = Arrays.asList(fileChooser.getSelectedFiles());
+        ClipboardDispatcher.sendFiles(networkEngine, frame, selectedFiles);
     }
 
     /**
