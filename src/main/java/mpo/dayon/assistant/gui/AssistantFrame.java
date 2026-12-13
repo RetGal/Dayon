@@ -65,8 +65,6 @@ class AssistantFrame extends BaseFrame {
     private final JButton stopButton;
     private final JButton screenshotButton;
     private final JButton tokenButton;
-    private final JButton sendFilesButton;
-    private final JButton receiveFilesButton;
 
     private final AtomicBoolean controlActivated = new AtomicBoolean(false);
     private final AtomicBoolean windowsKeyActivated = new AtomicBoolean(false);
@@ -109,8 +107,6 @@ class AssistantFrame extends BaseFrame {
         this.windowsKeyToggleButton = createToggleButton(createSendWindowsKeyAction());
         this.ctrlKeyToggleButton = createToggleButton(createSendCtrlKeyAction());
         this.screenshotButton = createButton(actions.getScreenshotRequestAction());
-        this.sendFilesButton = createButton(actions.getSendFilesAction());
-        this.receiveFilesButton = createButton(actions.getReceiveFilesAction());
         this.languageSelection = languageSelection;
         setupToolBar(createToolBar(), toggleToolbarAutohideAction());
         setupStatusBar(createStatusBar(counters));
@@ -342,8 +338,6 @@ class AssistantFrame extends BaseFrame {
         sessionPanel.add(windowsKeyToggleButton);
         sessionPanel.add(ctrlKeyToggleButton);
         sessionPanel.add(screenshotButton);
-        sessionPanel.add(sendFilesButton);
-        sessionPanel.add(receiveFilesButton);
         sessionPanel.add(createButton(actions.getRemoteClipboardRequestAction()));
         sessionPanel.add(createButton(actions.getRemoteClipboardSetAction()));
         sessionPanel.add(createButton(actions.getResetAction()));
@@ -706,8 +700,6 @@ class AssistantFrame extends BaseFrame {
     private void toggleTransferControls(boolean enabled) {
         actions.getRemoteClipboardSetAction().setEnabled(enabled);
         actions.getRemoteClipboardRequestAction().setEnabled(enabled);
-        actions.getSendFilesAction().setEnabled(enabled);
-        actions.getReceiveFilesAction().setEnabled(enabled);
     }
 
     private void enableControls() {

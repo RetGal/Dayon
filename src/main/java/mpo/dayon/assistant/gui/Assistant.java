@@ -210,8 +210,6 @@ public class Assistant implements ClipboardOwner {
         assistantActions.setTokenAction(createTokenAction());
         assistantActions.setRemoteClipboardRequestAction(createRemoteClipboardRequestAction());
         assistantActions.setRemoteClipboardSetAction(createRemoteClipboardUpdateAction());
-        assistantActions.setSendFilesAction(createSendFilesAction());
-        assistantActions.setReceiveFilesAction(createReceiveFilesAction());
         assistantActions.setScreenshotRequestAction(createScreenshotRequestAction());
         assistantActions.setStartAction(createStartAction());
         assistantActions.setStopAction(createStopAction());
@@ -320,14 +318,6 @@ public class Assistant implements ClipboardOwner {
 
     private Action createRemoteClipboardUpdateAction() {
         return createSimpleAction(this::sendLocalClipboard, "clipboard.setRemote", ImageNames.UP, true);
-    }
-
-    private Action createSendFilesAction() {
-        return createSimpleAction(() -> sendFiles(), "send.files", ImageNames.UPLOAD, true);
-    }
-
-    private Action createReceiveFilesAction() {
-        return createSimpleAction(() -> receiveFiles(), "receive.files", ImageNames.DOWNLOAD, true);
     }
 
     private void sendLocalClipboard() {
