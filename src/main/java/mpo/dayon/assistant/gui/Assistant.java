@@ -210,6 +210,8 @@ public class Assistant implements ClipboardOwner {
         assistantActions.setTokenAction(createTokenAction());
         assistantActions.setRemoteClipboardRequestAction(createRemoteClipboardRequestAction());
         assistantActions.setRemoteClipboardSetAction(createRemoteClipboardUpdateAction());
+        assistantActions.setSendFilesAction(createSendFilesAction());
+        assistantActions.setReceiveFilesAction(createReceiveFilesAction());
         assistantActions.setScreenshotRequestAction(createScreenshotRequestAction());
         assistantActions.setStartAction(createStartAction());
         assistantActions.setStopAction(createStopAction());
@@ -320,6 +322,14 @@ public class Assistant implements ClipboardOwner {
         return createSimpleAction(this::sendLocalClipboard, "clipboard.setRemote", ImageNames.UP, true);
     }
 
+    private Action createSendFilesAction() {
+        return createSimpleAction(() -> sendFiles(), "send.files", ImageNames.UPLOAD, true);
+    }
+
+    private Action createReceiveFilesAction() {
+        return createSimpleAction(() -> receiveFiles(), "receive.files", ImageNames.DOWNLOAD, true);
+    }
+
     private void sendLocalClipboard() {
         ClipboardDispatcher.sendClipboard(networkEngine, frame, this);
     }
@@ -331,6 +341,44 @@ public class Assistant implements ClipboardOwner {
         Log.info("Requesting remote clipboard");
         frame.onClipboardRequested();
         // Ok as very few of that (!)
+        new Thread(networkEngine::sendRemoteClipboardRequest, "RemoteClipboardRequest").start();
+    }
+
+    /**
+     * Should not block (!)
+     */
+    private void sendFiles() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setMultiSelectionEnabled(true);
+        int result = fileChooser.showOpenDialog(frame);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        List<File> selectedFiles = FileUtilities.getReadableFiles(fileChooser.getSelectedFiles());
+        if (selectedFiles.isEmpty()) {
+            Log.debug("No readable files selected");
+            return;
+        }
+        long totalFilesSize = FileUtilities.calculateTotalFileSize(selectedFiles);
+        String basePath = selectedFiles.get(0).getParent();
+        frame.onClipboardSending();
+        new Thread(() -> {
+            if (networkEngine.sendClipboardFiles(selectedFiles, totalFilesSize, basePath)) {
+                Log.info("Files sent successfully");
+            } else {
+                Log.debug("File transfer did not send any file");
+            }
+            networkEngine.sendClipboardTransferComplete();
+            frame.onClipboardSent();
+        }, "sendFiles").start();
+    }
+
+    /**
+     * Should not block (!)
+     */
+    private void receiveFiles() {
+        Log.info("Requesting files from peer");
+        frame.onClipboardRequested();
         new Thread(networkEngine::sendRemoteClipboardRequest, "RemoteClipboardRequest").start();
     }
 

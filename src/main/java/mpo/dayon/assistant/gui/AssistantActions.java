@@ -11,6 +11,8 @@ class AssistantActions {
     private Action resetAction;
     private Action remoteClipboardRequestAction;
     private Action remoteClipboardSetAction;
+    private Action sendFilesAction;
+    private Action receiveFilesAction;
     private Action screenshotRequestAction;
     private Action startAction;
     private Action stopAction;
@@ -73,6 +75,22 @@ class AssistantActions {
 
     void setRemoteClipboardSetAction(Action remoteClipboardSetAction) {
         this.remoteClipboardSetAction = remoteClipboardSetAction;
+    }
+
+    Action getSendFilesAction() {
+        return sendFilesAction;
+    }
+
+    void setSendFilesAction(Action sendFilesAction) {
+        this.sendFilesAction = sendFilesAction;
+    }
+
+    Action getReceiveFilesAction() {
+        return receiveFilesAction;
+    }
+
+    void setReceiveFilesAction(Action receiveFilesAction) {
+        this.receiveFilesAction = receiveFilesAction;
     }
 
     Action getScreenshotRequestAction() {
