@@ -531,7 +531,7 @@ public class NetworkAssistedEngine extends NetworkEngine
 
     private void initIceAgent(int port) throws IOException {
         initializeIceAgent(true);
-        createMediaStream(port, port - 1, port + 1);
+        createMediaStream(port, port - 1, port + 2);
     }
 
     private boolean detectLocalAssistant() {

@@ -43,7 +43,9 @@ import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateEncodingException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -87,10 +89,8 @@ public abstract class NetworkEngine {
     private static final String WHATSMYIP_SERVER_URL = "https://fensterkitt.ch/dayon/whatismyip.php";
 
     private static final String[][] STUN_SERVERS = {
-        {"stun.nextcloud.com", "443"},
-        {"stun.freeswitch.org", "3478"},
-        {"stun.gigaset.net", "3478"},
-        {"stun.gmx.net", "3478"}
+        {"stun.nextcloud.com", "443"}, {"stun.freeswitch.org", "3478"}, {"stun.gigaset.net", "3478"},
+        {"stun.gmx.net", "3478"}, {"stun.voipgate.com","3478"}, {"sonetel.com","3478"}, {"stun.mixvoip.com","3478"}
     };
 
     protected NetworkSender sender; // out
@@ -543,10 +543,15 @@ public abstract class NetworkEngine {
             // prefer host/server-reflexive pairs because they have the lowest latency
             // use relayed pairs as fallback when no direct pair works
             iceAgent.setNominationStrategy(NominationStrategy.NOMINATE_FIRST_HOST_OR_REFLEXIVE_VALID);
-            for (String[] sts : STUN_SERVERS) {
+            List<String[]> stunServers = new ArrayList<>(Arrays.asList(STUN_SERVERS));
+            Collections.shuffle(stunServers);
+            for (String[] sts : stunServers) {
                 try {
                     TransportAddress ta = new TransportAddress(new InetSocketAddress(sts[0], Integer.parseInt(sts[1])), Transport.UDP);
                     iceAgent.addCandidateHarvester(new StunCandidateHarvester(ta));
+                    if (iceAgent.getHarvesters().size() >= 2) {
+                        break;
+                    }
                 } catch (Exception e) {
                     Log.warn("Failed to add STUN harvester: " + sts[0] + ":" + sts[1], e);
                 }

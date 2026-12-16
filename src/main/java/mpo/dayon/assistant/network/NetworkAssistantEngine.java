@@ -487,9 +487,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
 
     private boolean isPeerAddressUnknown() {
         if (token.getPeerAddress() == null) {
-            if (token.isPeerAccessible() == null) {
-                pause(TOKEN_POLL_INTERVAL_MS);
-            }
+            pause(TOKEN_POLL_INTERVAL_MS);
             return true;
         }
         return false;
@@ -809,7 +807,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         }
         initializeIceAgent(false);
         final int port = configuration.getPort();
-        createMediaStream(port, port, port);
+        createMediaStream(port, port - 1, port + 2);
     }
 
     private void fireOnReady() {
