@@ -76,6 +76,8 @@ public abstract class NetworkEngine {
 
     protected static final long ICE_TIMEOUT_MS = 10_000L;
 
+    protected static final long CONTROLLING_ICE_TIMEOUT_MS = 15_000L;
+
     protected static final long ICE_INFO_WAIT_MS = 20_000L;
 
     protected static final long ICE_INFO_POLL_INTERVAL_MS = 2_000L;
@@ -535,7 +537,7 @@ public abstract class NetworkEngine {
         if (iceAgent == null) {
             Log.debug("Initializing new ICE agent (controlling=" + controlling + ")");
             iceAgent = new Agent();
-            iceAgent.setLoggingLevel(Level.FINEST);
+            iceAgent.setLoggingLevel(Level.WARNING);
             turnHarvesterCount = 0;
             iceAgent.setControlling(controlling);
             // prefer host/server-reflexive pairs because they have the lowest latency
@@ -636,14 +638,14 @@ public abstract class NetworkEngine {
         }
     }
 
-    // an agent can only run connectivity establishment once: after a session its checklist is completed and the component socket has been closed
+    // an agent can only run connectivity establishment once, so only a never started agent is reusable
     protected boolean isIceAgentReusable() {
-        return iceAgent != null && mediaStream != null && !isIceAgentOver();
+        return iceAgent != null && mediaStream != null && !isIceAgentStarted();
     }
 
-    protected boolean isIceAgentOver() {
+    protected boolean isIceAgentStarted() {
         final IceProcessingState state = iceAgent == null ? null : iceAgent.getState();
-        return state != null && state.isOver();
+        return state != null && state != IceProcessingState.WAITING;
     }
 
     // stops the ICE agent so that it does not keep harvesting candidates or running connectivity checks

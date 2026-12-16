@@ -3,11 +3,15 @@ package mpo.dayon.common.network;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import mpo.dayon.common.network.transport.SessionTransport;
 import mpo.dayon.common.network.transport.TcpSessionTransport;
+import org.ice4j.ice.Agent;
+import org.ice4j.ice.IceMediaStream;
+import org.ice4j.ice.IceProcessingState;
 
 import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
@@ -149,6 +153,54 @@ class NetworkEngineTest {
         assertNotNull(firstAgent, "the ICE agent should have been created");
         assertSame(firstAgent, engine.iceAgent, "the ICE agent should only be created once");
         assertNull(sdp, "an ICE agent without streams cannot create an SDP description");
+    }
+
+    @Test
+    void anIceAgentThatHasNotStartedIsReusable() {
+        // given
+        final TestNetworkEngine engine = new TestNetworkEngine();
+        engine.iceAgent = mock(Agent.class);
+        engine.mediaStream = mock(IceMediaStream.class);
+        when(engine.iceAgent.getState()).thenReturn(IceProcessingState.WAITING);
+
+        // when, then
+        assertFalse(engine.isIceAgentStarted());
+        assertTrue(engine.isIceAgentReusable());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IceProcessingState.class, names = "WAITING", mode = EnumSource.Mode.EXCLUDE)
+    void aStartedIceAgentIsNotReusable(IceProcessingState state) {
+        // given - connectivity establishment has run (or is still running, e.g. after an ICE timeout)
+        final TestNetworkEngine engine = new TestNetworkEngine();
+        engine.iceAgent = mock(Agent.class);
+        engine.mediaStream = mock(IceMediaStream.class);
+        when(engine.iceAgent.getState()).thenReturn(state);
+
+        // when, then - starting the checks a second time on the same agent is not supported
+        assertTrue(engine.isIceAgentStarted());
+        assertFalse(engine.isIceAgentReusable());
+    }
+
+    @Test
+    void anIceAgentWithoutAStreamIsNotReusable() {
+        // given
+        final TestNetworkEngine engine = new TestNetworkEngine();
+        engine.iceAgent = mock(Agent.class);
+        when(engine.iceAgent.getState()).thenReturn(IceProcessingState.WAITING);
+
+        // when, then
+        assertFalse(engine.isIceAgentReusable());
+    }
+
+    @Test
+    void noIceAgentIsNeitherStartedNorReusable() {
+        // given
+        final TestNetworkEngine engine = new TestNetworkEngine();
+
+        // when, then
+        assertFalse(engine.isIceAgentStarted());
+        assertFalse(engine.isIceAgentReusable());
     }
 
     @Test
