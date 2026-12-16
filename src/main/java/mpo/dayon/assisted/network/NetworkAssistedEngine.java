@@ -376,11 +376,15 @@ public class NetworkAssistedEngine extends NetworkEngine
             connectIce(token.getLocalPort());
         } catch (IOException e) {
             if (!isCancelled()) {
-                // try again with another port - the old agent must not keep harvesting or checking
                 freeIceAgent();
+                // a datagram assistant only reads our first description, so a new agent cannot reach its ICE session
+                if (!isLegacyIceAssistant(token.getIceInfo())) {
+                    throw e;
+                }
+                // try again with another port
                 final int localPort = detectEnvironment();
                 token.setLocalPort(localPort);
-                // publish the new agent's SDP, otherwise the assistant keeps using the failed one
+                // keeps the RVS current; the assistant does not read it during this attempt
                 initIceAgent(localPort);
                 final String localSdp = getLocalSdpDesc();
                 if (localSdp != null) {
@@ -397,13 +401,23 @@ public class NetworkAssistedEngine extends NetworkEngine
         }
     }
 
+    // false if undecodable, as a retry would fail the same way
+    static boolean isLegacyIceAssistant(String iceInfo) {
+        if (iceInfo == null) {
+            return false;
+        }
+        try {
+            return !SdpUtils.supportsDatagramTransport(decodeSdp(iceInfo));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private void connectIce(int localPort) throws IOException {
         if (iceAgent == null) {
             initIceAgent(localPort);
         }
         iceConnected = false;
-        // force candidate harvesting before the remote description is applied
-        getLocalSdpDesc();
 
         // wait for ICE connection using an event-driven latch with a bounded timeout
         final CountDownLatch latch = new CountDownLatch(1);
@@ -415,7 +429,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         final boolean datagramTransport = SdpUtils.supportsDatagramTransport(remoteSdp);
         processRemoteSdp(remoteSdp);
 
-        final boolean signaled = awaitIceProcessing(latch, ICE_TIMEOUT_MS, this::isCancelled);
+        final boolean signaled = awaitIceProcessing(latch, CONTROLLING_ICE_TIMEOUT_MS, this::isCancelled);
         Log.debug("ICE wait signaled=" + signaled + ", iceConnected=" + iceConnected);
         if (isCancelled()) {
             throw new IOException("Cancelled");
@@ -499,7 +513,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         }
 
         final TransportAddress address = rtpPair.getRemoteCandidate().getTransportAddress();
-        configuration.setServerName(address.getHostName());
+        configuration.setServerName(address.getHostString());
         configuration.setServerPort(address.getPort());
         fireOnConnecting(configuration);
         iceConnected = true;

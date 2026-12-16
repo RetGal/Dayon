@@ -8,7 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 
 import java.awt.im.InputContext;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -110,5 +114,22 @@ class NetworkAssistedEngineTest {
 
         // then
         verify(controlHandler).releaseAll();
+    }
+
+    @Test
+    void retriesIceOnlyWithALegacyAssistant() {
+        // given - published descriptions are base64 encoded
+        final String sdp = "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=ice-ufrag:abcd\r\n";
+        final String legacy = Base64.getEncoder().encodeToString(sdp.getBytes(StandardCharsets.UTF_8));
+        final String datagram = Base64.getEncoder().encodeToString(
+                (sdp + "a=x-dayon-transport:datagram\r\n").getBytes(StandardCharsets.UTF_8));
+
+        // when, then - only a legacy assistant answers a new agent the same way as the first one
+        assertTrue(NetworkAssistedEngine.isLegacyIceAssistant(legacy));
+        // a datagram assistant only consumed our first description
+        assertFalse(NetworkAssistedEngine.isLegacyIceAssistant(datagram));
+        // nothing to retry against
+        assertFalse(NetworkAssistedEngine.isLegacyIceAssistant(null));
+        assertFalse(NetworkAssistedEngine.isLegacyIceAssistant("%%% not base64 %%%"));
     }
 }

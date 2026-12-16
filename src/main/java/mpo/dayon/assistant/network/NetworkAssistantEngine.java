@@ -357,9 +357,6 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         return false;
     }
 
-    /**
-     * @return false if the TCP server has to be started instead
-     */
     private boolean tryIceSession(boolean compatibilityMode)
             throws NoSuchAlgorithmException, IOException, CertificateEncodingException {
         try {
@@ -374,6 +371,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             safeClose(connection);
             connection = null;
             isIceConnection = false;
+            freeIceAgent();
             return false;
         }
     }
@@ -402,7 +400,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         if (cancelling.get()) {
             throw new IOException("Cancelled");
         }
-        if (iceAgent.getState() != IceProcessingState.COMPLETED) {
+        if (!iceAgent.getState().isEstablished()) {
             throw new IOException("ICE connection failed");
         }
 
@@ -805,8 +803,8 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     }
 
     public void initIceAgent() throws IOException {
-        // a finished agent's socket may be closed and its candidates unusable
-        if (isIceAgentOver()) {
+        // a started agent cannot run connectivity establishment again
+        if (isIceAgentStarted()) {
             freeIceAgent();
         }
         initializeIceAgent(false);
