@@ -62,6 +62,8 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     private boolean isIceConnection;
     private boolean isReconnecting;
     private volatile boolean hasRejectedReverseConnection = false;
+    private volatile boolean localIceInfoPublished;
+    private volatile long peerStatusRefreshDeadline = Long.MIN_VALUE;
 
     public NetworkAssistantEngine(NetworkCaptureMessageHandler captureMessageHandler, NetworkMouseLocationMessageHandler mouseMessageHandler, ClipboardOwner clipboardOwner) {
         this.captureMessageHandler = captureMessageHandler;
@@ -274,9 +276,12 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             initIceAgent();
             // the peer data of the previous session does not match the new agent
             token.updateToken(null, 0, null, null, 0, null);
+            localIceInfoPublished = false;
         }
-        // also for a reused agent: the initial publish may have failed
-        publishLocalIceInfo();
+        // a reused agent keeps its description; only an initial publish that never happened is repeated
+        if (!localIceInfoPublished) {
+            publishLocalIceInfo();
+        }
     }
 
     private void publishLocalIceInfo() throws IOException {
@@ -291,6 +296,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while publishing the ICE description", e);
         }
+        localIceInfoPublished = true;
     }
 
     /**
@@ -423,8 +429,11 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             final long iceDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ICE_INFO_WAIT_MS);
             long portDeadline = 0L;
             while (!cancelling.get()) {
-                obtainPeerAddressAndStatus(tokenServerUrl, !Boolean.TRUE.equals(isOwnPortAccessible.get()), null);
-                if (isPeerAddressUnknown()) {
+                if (needsPeerStatusRefresh(previousIceInfo)) {
+                    obtainPeerAddressAndStatus(tokenServerUrl, !Boolean.TRUE.equals(isOwnPortAccessible.get()), null);
+                }
+                if (token.getPeerAddress() == null) {
+                    pause(TOKEN_POLL_INTERVAL_MS);
                     continue;
                 }
                 if (token.getPeerPort() == 0) {
@@ -440,6 +449,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                     return;
                 }
                 if (isReusable(previousIceInfo, iceInfo, iceDeadline)) {
+                    pause(ICE_INFO_POLL_INTERVAL_MS);
                     continue;
                 }
                 return;
@@ -479,18 +489,26 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         // the previous description belongs to a dead agent; bounded so an unchanged valid one is still used
         if (previousIceInfo != null && iceInfo.equals(previousIceInfo)
                 && System.nanoTime() < iceDeadline) {
-            pause(ICE_INFO_POLL_INTERVAL_MS);
             return true;
         }
         return false;
     }
 
-    private boolean isPeerAddressUnknown() {
-        if (token.getPeerAddress() == null) {
-            pause(TOKEN_POLL_INTERVAL_MS);
+    private boolean needsPeerStatusRefresh(String previousIceInfo) {
+        // a publish or query just refreshed the peer data; give the peer time to publish a new description
+        if (System.nanoTime() < peerStatusRefreshDeadline) {
+            return false;
+        }
+        if (token.getPeerAddress() == null || token.getPeerPort() == 0) {
             return true;
         }
-        return false;
+        // a description of the previous session belongs to a dead agent: wait for a new one
+        final String iceInfo = getIceInfo();
+        return iceInfo != null && iceInfo.equals(previousIceInfo);
+    }
+
+    private void markPeerStatusRefreshed() {
+        peerStatusRefreshDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ICE_INFO_POLL_INTERVAL_MS);
     }
 
     private boolean connectToAssisted(String peerAddress, int peerPort) {
@@ -511,6 +529,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 closed ? 1 : 0, nullToZeroStr(getLocalAddress())), iceInfo);
         Log.debug("Querying token server " + query);
         final String body = httpGet(query, Duration.ofSeconds(4L)).body().trim();
+        markPeerStatusRefreshed();
         Log.debug("Got %s", () -> body);
         String[] parts = body.split("\\*");
         Log.debug("Length " + parts.length);
@@ -798,6 +817,15 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
 
     private boolean isAutoAcceptingReconnect() {
         return configuration.isAutoAccept() || (isReconnecting && hasPeerIdentityForReconnect());
+    }
+
+    /**
+     * Called by the GUI: the local description was already published together with the token request,
+     * which therefore also counts as the last RVS contact.
+     */
+    public void markLocalIceInfoPublished() {
+        localIceInfoPublished = true;
+        markPeerStatusRefreshed();
     }
 
     public void initIceAgent() throws IOException {

@@ -647,6 +647,9 @@ public class Assistant implements ClipboardOwner {
             }
             Log.debug("Port is " + (closed ? "closed" : "open"));
             getToken(closed, networkEngine.getLocalAddress(), activeIp, iceInfo);
+            if (iceInfo != null) {
+                networkEngine.markLocalIceInfoPublished();
+            }
         } else {
             Log.debug("Assuming port is open");
             isOwnPortAccessible.set(true);
