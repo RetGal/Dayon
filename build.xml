@@ -107,7 +107,7 @@
 	<target name="build_ppa" depends="compile" description="Build the jar">
 		<jar destfile="${dir.build}/dayon.jar">
 			<zipfileset src="${dir.binfile}/lib/xz-1.12.jar" excludes="META-INF/**"/>
-			<zipfileset src="${dir.binfile}/lib/ice4j-3.2-15-g6da2b08.jar" excludes="META-INF/**,reference.conf*"/>
+			<zipfileset src="${dir.binfile}/lib/ice4j-3.2-18-g3984f7f.jar" excludes="META-INF/**,reference.conf*"/>
 			<zipfileset src="${dir.binfile}/lib/jitsi-utils-1.0-127-g6c65524.jar" excludes="META-INF/**"/>
 			<zipfileset src="${dir.binfile}/lib/jitsi-metaconfig-1.0-9-g5e1b624.jar" excludes="META-INF/**,"/>
 			<zipfileset src="${dir.binfile}/lib/jicoco-config-1.1-127-gf49982f.jar" excludes="META-INF/**"/>

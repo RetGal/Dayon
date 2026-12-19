@@ -58,6 +58,7 @@
             <artifactId>xz</artifactId>
             <version>${xz.version}</version>
         </dependency>
+        <!--  transitive dependency com.fasterxml.jackson.core is excluded at build time, see #146  -->
         <dependency>
             <groupId>org.jitsi</groupId>
             <artifactId>ice4j</artifactId>
@@ -828,7 +829,7 @@
         <profile>
             <id>jre11</id>
             <properties>
-                <ice4j.version>3.2-15-g6da2b08</ice4j.version>
+                <ice4j.version>3.2-18-g3984f7f</ice4j.version>
             </properties>
             <build>
                 <plugins>
