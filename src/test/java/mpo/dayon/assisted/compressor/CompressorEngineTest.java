@@ -4,14 +4,13 @@ import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.capture.Capture;
 import mpo.dayon.common.capture.CaptureTile;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
-import mpo.dayon.common.gui.common.Position;
+import mpo.dayon.common.capture.Position;
 import mpo.dayon.common.squeeze.CompressionMethod;
 import mpo.dayon.common.squeeze.Compressor;
 import mpo.dayon.common.squeeze.NullTileCache;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.awt.Dimension;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
@@ -46,7 +45,7 @@ class CompressorEngineTest {
         final byte[] data = new byte[SIZE * SIZE];
         Arrays.fill(data, (byte) (id % 2 == 0 ? 1 : 2));
         final CaptureTile tile = new CaptureTile(0, id, new Position(0, 0), SIZE, SIZE, data);
-        return new Capture(id, reset, 0, 0, new Dimension(SIZE, SIZE), new Dimension(SIZE, SIZE), new CaptureTile[] { tile });
+        return new Capture(id, reset, 0, 0, SIZE, SIZE, SIZE, SIZE, new CaptureTile[] { tile });
     }
 
     @Test
@@ -325,7 +324,7 @@ class CompressorEngineTest {
         final CaptureTile tile = new CaptureTile(tileIndex, id, new Position(tileIndex * SIZE, 0), SIZE, SIZE, data);
         final CaptureTile[] dirty = new CaptureTile[3];
         dirty[tileIndex] = tile;
-        return new Capture(id, false, 0, 0, new Dimension(SIZE * 3, SIZE), new Dimension(SIZE, SIZE), dirty);
+        return new Capture(id, false, 0, 0, SIZE * 3, SIZE, SIZE, SIZE, dirty);
     }
 
     @Test
@@ -457,7 +456,7 @@ class CompressorEngineTest {
                 dirty[tile.getId()] = tile;
             }
         }
-        return new Capture(id, reset, 0, 0, new Dimension(GROUP * SIZE, 3 * SIZE), new Dimension(SIZE, SIZE), dirty);
+        return new Capture(id, reset, 0, 0, GROUP * SIZE, 3 * SIZE, SIZE, SIZE, dirty);
     }
 
     // the group of tiles a chunk consists of

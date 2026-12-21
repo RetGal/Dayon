@@ -7,18 +7,19 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
-import java.io.FilterInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
+/**
+ * Desktop implementation, the Android port provides its own one: keep the serialized form and the
+ * public methods used by the shared code (getWidth, getHeight, getEstimatedSize) in sync.
+ */
 public class TransferableImage implements Transferable, Serializable {
 
-    private static final int MAX_IMAGE_SIZE_MB = 50;
-    private static final long MAX_IMAGE_SIZE = MAX_IMAGE_SIZE_MB * 1024L * 1024;
-    private static final String IMAGE_TOO_LARGE = "Image data exceeds " + MAX_IMAGE_SIZE_MB + " MB";
+    // pinned to the former computed value: wire compatibility across platforms and compilers
+    private static final long serialVersionUID = -3048184317054571533L;
 
     private transient BufferedImage image;
 
@@ -38,7 +39,7 @@ public class TransferableImage implements Transferable, Serializable {
             image = ImageIO.read(limited);
         } catch (IOException e) {
             if (limited.exceeded()) {
-                throw new IOException(IMAGE_TOO_LARGE, e);
+                throw new IOException(LimitedInputStream.IMAGE_TOO_LARGE, e);
             }
             throw e;
         }
@@ -59,35 +60,18 @@ public class TransferableImage implements Transferable, Serializable {
         return image != null ? image.getSubimage(0, 0, image.getWidth(), image.getHeight()) : null;
     }
 
-    private static class LimitedInputStream extends FilterInputStream {
+    public int getWidth() {
+        return image != null ? image.getWidth() : 0;
+    }
 
-        private long count;
+    public int getHeight() {
+        return image != null ? image.getHeight() : 0;
+    }
 
-        LimitedInputStream(InputStream in) {
-            super(in);
-        }
-
-        @Override
-        public int read() throws IOException {
-            int b = super.read();
-            if (b != -1 && ++count > MAX_IMAGE_SIZE) {
-                throw new IOException(IMAGE_TOO_LARGE);
-            }
-            return b;
-        }
-
-        @Override
-        public int read(byte[] b, int off, int len) throws IOException {
-            int read = super.read(b, off, len);
-            count += read;
-            if (read > 0 && count > MAX_IMAGE_SIZE) {
-                throw new IOException(IMAGE_TOO_LARGE);
-            }
-            return read;
-        }
-
-        boolean exceeded() {
-            return count > MAX_IMAGE_SIZE;
-        }
+    /**
+     * Rather rough estimation of the wire size
+     */
+    public int getEstimatedSize() {
+        return image != null ? image.getData().getDataBuffer().getSize() * 4 : 0;
     }
 }

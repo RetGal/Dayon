@@ -8,7 +8,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 class ControlEngineTest {
@@ -25,6 +27,14 @@ class ControlEngineTest {
     void tearDown() {
         network = null;
         controlEngine = null;
+    }
+
+    @Test
+    void constantsMatchTheAwtConstants() {
+        assertEquals(KeyEvent.VK_CAPS_LOCK, ControlEngine.VK_CAPS_LOCK);
+        assertEquals(MouseEvent.BUTTON1, ControlEngine.BUTTON1);
+        assertEquals(MouseEvent.BUTTON2, ControlEngine.BUTTON2);
+        assertEquals(MouseEvent.BUTTON3, ControlEngine.BUTTON3);
     }
 
     @Test

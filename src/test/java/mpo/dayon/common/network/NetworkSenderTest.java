@@ -12,11 +12,8 @@ import mpo.dayon.common.squeeze.CompressionMethod;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIf;
 import org.mockito.ArgumentCaptor;
 
-import java.awt.*;
-import java.awt.im.InputContext;
 import java.io.File;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
@@ -64,18 +61,13 @@ class NetworkSenderTest {
         sender = null;
     }
 
-    static boolean isLocaleNull() {
-        return InputContext.getInstance().getLocale() == null;
-    }
-
     @Test
-    @DisabledIf("isLocaleNull")
     void sendHello() throws IOException {
         // given
         final char osId = 'l';
-        final String inputLocale = InputContext.getInstance().getLocale().toString();
+        final String inputLocale = "de_CH";
         // when
-        sender.sendHello(osId);
+        sender.sendHello(osId, inputLocale);
         // then
         verify(outMock, timeout(250)).writeByte(MAGIC_NUMBER);
         verify(outMock, timeout(250)).writeByte(NetworkMessageType.HELLO.ordinal());
@@ -108,9 +100,10 @@ class NetworkSenderTest {
     @Test
     void sendMouseLocation() throws IOException {
         // given
-        Point location = new Point(7, 21);
+        final int x = 7;
+        final int y = 21;
         // when
-        sender.sendMouseLocation(location);
+        sender.sendMouseLocation(x, y);
         // then
         verify(outMock, timeout(250)).writeByte(MAGIC_NUMBER);
         verify(outMock, timeout(250)).writeByte(NetworkMessageType.MOUSE_LOCATION.ordinal());
@@ -118,8 +111,8 @@ class NetworkSenderTest {
         final List<Integer> capturedValues = valueCaptor.getAllValues();
         int first = capturedValues.get(0);
         int last = capturedValues.get(capturedValues.size() - 1);
-        assertEquals(location.x, first);
-        assertEquals(location.y, last);
+        assertEquals(x, first);
+        assertEquals(y, last);
     }
 
     @Test
@@ -449,13 +442,13 @@ class NetworkSenderTest {
             assertFalse(producerReturned.await(200, TimeUnit.MILLISECONDS));
 
             // when, then - the mouse location has its own permit, but only one may be pending
-            assertTrue(sender.sendMouseLocation(new Point(1, 1)), "the mouse location must not wait for the capture permit");
-            assertFalse(sender.sendMouseLocation(new Point(2, 2)), "stale mouse locations must not pile up");
+            assertTrue(sender.sendMouseLocation(1, 1), "the mouse location must not wait for the capture permit");
+            assertFalse(sender.sendMouseLocation(2, 2), "stale mouse locations must not pile up");
 
             // and the mouse permit is free again once its location is written
             finishWrite.countDown();
             assertTrue(nextMessageStarted.await(5, TimeUnit.SECONDS), "the queued capture should be written after the mouse location");
-            assertTrue(sender.sendMouseLocation(new Point(3, 3)), "the mouse permit must be released after writing");
+            assertTrue(sender.sendMouseLocation(3, 3), "the mouse permit must be released after writing");
         } finally {
             finishWrite.countDown();
             producer.join(5_000);

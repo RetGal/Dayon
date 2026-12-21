@@ -4,6 +4,9 @@ import java.io.Serializable;
 import java.util.Objects;
 
 class FileMetaData implements Serializable {
+    // pinned to the former computed value: wire compatibility across platforms and compilers
+    private static final long serialVersionUID = -6840035009964717582L;
+
     private final String fileName;
     private final long fileSize;
 

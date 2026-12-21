@@ -5,7 +5,6 @@ import java.util.zip.Adler32;
 import java.util.zip.Checksum;
 
 import mpo.dayon.common.buffer.MemByteBuffer;
-import mpo.dayon.common.gui.common.Position;
 
 import static java.lang.Math.max;
 import static java.lang.Math.min;

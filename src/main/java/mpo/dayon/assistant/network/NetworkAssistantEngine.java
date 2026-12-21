@@ -1,13 +1,14 @@
 package mpo.dayon.assistant.network;
 
 import com.dosse.upnp.UPnP;
-import mpo.dayon.common.Runner;
 import mpo.dayon.common.capture.CaptureEngineConfiguration;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.common.concurrent.RunnableEx;
 import mpo.dayon.common.configuration.ReConfigurable;
 import mpo.dayon.common.event.Listeners;
 import mpo.dayon.common.log.Log;
+import mpo.dayon.common.network.ClipboardHandler;
+import mpo.dayon.common.network.HttpUtilities;
 import mpo.dayon.common.network.NetworkEngine;
 import mpo.dayon.common.network.SdpUtils;
 import mpo.dayon.common.network.Token;
@@ -15,6 +16,7 @@ import mpo.dayon.common.network.message.*;
 import mpo.dayon.common.network.transport.SessionTransport;
 import mpo.dayon.common.network.transport.TcpSessionTransport;
 import mpo.dayon.common.security.CustomTrustManager;
+import mpo.dayon.common.security.KeystorePreparation;
 import mpo.dayon.common.version.Version;
 import org.ice4j.ice.IceProcessingState;
 
@@ -23,8 +25,6 @@ import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import javax.sdp.SdpException;
-import java.awt.datatransfer.ClipboardOwner;
-import java.awt.datatransfer.DataFlavor;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.security.KeyManagementException;
@@ -42,6 +42,9 @@ import static mpo.dayon.common.version.Version.*;
 
 public class NetworkAssistantEngine extends NetworkEngine implements ReConfigurable<NetworkAssistantEngineConfiguration> {
 
+    public static final String PORT_PARAMS = "?port=%s&closed=%d&laddr=%s&v=1.5";
+    public static final String TOKEN_PARAMS = "?token=%s&closed=%d&laddr=%s&v=1.5";
+
     private static final int SENDER_QUEUE_SIZE = 8;
     private static final int CONNECT_TIMEOUT_MS = 4000;
     private static final int CONNECT_GRACE_TIMEOUT_MS = 500;
@@ -51,7 +54,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
 
     private final NetworkCaptureMessageHandler captureMessageHandler;
     private final NetworkMouseLocationMessageHandler mouseMessageHandler;
-    private final ClipboardOwner clipboardOwner;
+    private final ClipboardHandler clipboard;
     private final Listeners<NetworkAssistantEngineListener> listeners = new Listeners<>();
 
     // guards sessionRunning, and the cancelling flag against sockets opened while being stopped
@@ -70,10 +73,10 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     private volatile boolean localIceInfoPublished;
     private volatile long peerStatusRefreshDeadline = Long.MIN_VALUE;
 
-    public NetworkAssistantEngine(NetworkCaptureMessageHandler captureMessageHandler, NetworkMouseLocationMessageHandler mouseMessageHandler, ClipboardOwner clipboardOwner) {
+    public NetworkAssistantEngine(NetworkCaptureMessageHandler captureMessageHandler, NetworkMouseLocationMessageHandler mouseMessageHandler, ClipboardHandler clipboard) {
         this.captureMessageHandler = captureMessageHandler;
         this.mouseMessageHandler = mouseMessageHandler;
-        this.clipboardOwner = clipboardOwner;
+        this.clipboard = clipboard;
         fireOnReady();
     }
 
@@ -113,6 +116,49 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             }
         }, "NetworkReceiver");
         receiver.start();
+    }
+
+    /**
+     * Obtains a new token from the token server: blocking (!)
+     */
+    public void requestToken(Token token, String tokenServerUrl, String publicIp, String activeIp, boolean compatibilityMode)
+            throws IOException, InterruptedException {
+        if (!compatibilityMode && publicIp != null && (publicIp.equals(activeIp) || activeIp == null)) {
+            boolean closed = !selfTest(publicIp, configuration.getPort());
+            String iceInfo = null;
+            if (closed) {
+                initIceAgent();
+                iceInfo = getLocalSdpDesc();
+            }
+            Log.debug("Port is " + (closed ? "closed" : "open"));
+            getToken(token, tokenServerUrl, closed, publicIp, activeIp, iceInfo);
+            if (iceInfo != null) {
+                markLocalIceInfoPublished();
+            }
+        } else {
+            Log.debug("Assuming port is open");
+            isOwnPortAccessible.set(true);
+            getToken(token, tokenServerUrl, false, publicIp, activeIp, null);
+        }
+    }
+
+    private void getToken(Token token, String tokenServerUrl, boolean closed, String publicIp, String activeAddress, String iceInfo)
+            throws IOException, InterruptedException {
+        String query = format(tokenServerUrl, configuration.getPort(), closed ? 1 : 0, nullToZeroStr(getLocalAddress()));
+        if (activeAddress != null && !activeAddress.equals(publicIp)) {
+            query += "&addr=" + activeAddress;
+        }
+        query = appendIceParam(query, iceInfo);
+        Log.debug("Requesting token using: " + query);
+        final HttpUtilities.Response response = httpGet(query, Duration.ofSeconds(5));
+        if (response.statusCode() != 200) {
+            throw new IOException("Failed to obtain token, status code: " + response.statusCode());
+        }
+        token.setTokenString(limit(response.body()));
+    }
+
+    private static String limit(String string) {
+        return string == null ? null : string.substring(0, Math.min(string.trim().length(), 10));
     }
 
     /**
@@ -249,7 +295,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
 
     private void prepareConnection(boolean compatibilityMode)
             throws NoSuchAlgorithmException, IOException, KeyManagementException, CertificateEncodingException {
-        Runner.awaitKeystorePrepared();
+        KeystorePreparation.await();
         failIfCancelled();
         fireOnStarting(configuration.getPort(), isOwnPortAccessible.get());
 
@@ -637,7 +683,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             fileConnection = candidate;
             initFileSender();
             createFileInputStream();
-            handleIncomingClipboardFiles(fileIn, clipboardOwner);
+            handleIncomingClipboardFiles(fileIn, clipboard);
         } catch (IOException ex) {
             // only wakes up the network receiver, which is the only one to clean up the session
             Log.debug("File receiver stopped: " + ex.getMessage());
@@ -670,14 +716,14 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 case CLIPBOARD_TEXT:
                     final NetworkClipboardTextMessage clipboardText = NetworkClipboardTextMessage.unmarshall(in);
                     fireOnMessageReceived(clipboardText);
-                    setClipboardContents(clipboardText.getText(), clipboardOwner);
+                    setClipboardContents(clipboardText.getText(), clipboard);
                     fireOnClipboardReceived();
                     return true;
                 case CLIPBOARD_GRAPHIC:
                     final NetworkClipboardGraphicMessage clipboardGraphic = NetworkClipboardGraphicMessage.unmarshall(in);
                     fireOnMessageReceived(clipboardGraphic);
                     if (clipboardGraphic.getGraphic() != null) {
-                        setClipboardContents(clipboardGraphic.getGraphic().getTransferData(DataFlavor.imageFlavor), clipboardOwner);
+                        setClipboardContents(clipboardGraphic.getGraphic(), clipboard);
                     }
                     fireOnClipboardReceived();
                     return true;
@@ -874,10 +920,10 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     }
 
     /**
-     * Called by the GUI: the local description was already published together with the token request,
+     * The local description was already published together with the token request,
      * which therefore also counts as the last RVS contact.
      */
-    public void markLocalIceInfoPublished() {
+    private void markLocalIceInfoPublished() {
         localIceInfoPublished = true;
         markPeerStatusRefreshed();
     }

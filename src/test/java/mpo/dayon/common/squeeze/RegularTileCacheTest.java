@@ -1,7 +1,7 @@
 package mpo.dayon.common.squeeze;
 
 import mpo.dayon.common.capture.CaptureTile;
-import mpo.dayon.common.gui.common.Position;
+import mpo.dayon.common.capture.Position;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

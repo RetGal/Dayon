@@ -17,6 +17,7 @@ import mpo.dayon.common.gui.common.ImageNames;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.monitoring.counter.*;
 import mpo.dayon.common.network.ClipboardDispatcher;
+import mpo.dayon.common.network.SystemClipboardHandler;
 import mpo.dayon.common.network.Token;
 import mpo.dayon.common.network.transport.SessionTransport;
 import mpo.dayon.common.squeeze.CompressionMethod;
@@ -30,10 +31,6 @@ import java.awt.event.ActionEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -46,17 +43,15 @@ import static java.lang.String.valueOf;
 import static javax.swing.SwingConstants.HORIZONTAL;
 import static mpo.dayon.common.babylon.Babylon.translate;
 import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
+import static mpo.dayon.common.gui.common.ImageUtilities.createBufferedImage;
 import static mpo.dayon.common.gui.common.ImageUtilities.getOrCreateIcon;
 import static mpo.dayon.common.network.NetworkEngine.*;
+import static mpo.dayon.common.gui.common.GuiUtilities.getDefaultLookAndFeel;
 import static mpo.dayon.common.utils.SystemUtilities.*;
 
 public class Assistant implements ClipboardOwner {
 
-    private static final String PORT_PARAMS = "?port=%s&closed=%d&laddr=%s&v=1.5";
-
-    private static final String TOKEN_PARAMS = "?token=%s&closed=%d&laddr=%s&v=1.5";
-
-    private static final Token TOKEN = new Token(TOKEN_PARAMS);
+    private static final Token TOKEN = new Token(NetworkAssistantEngine.TOKEN_PARAMS);
 
     private String tokenServerUrl;
 
@@ -120,7 +115,7 @@ public class Assistant implements ClipboardOwner {
         DeCompressorEngine decompressor = new DeCompressorEngine(new MyDeCompressorEngineListener());
         decompressor.start(8);
 
-        networkEngine = new NetworkAssistantEngine(decompressor, mouse -> frame.onMouseLocationUpdated(mouse.getX(), mouse.getY()), this);
+        networkEngine = new NetworkAssistantEngine(decompressor, mouse -> frame.onMouseLocationUpdated(mouse.getX(), mouse.getY()), new SystemClipboardHandler(this));
         networkEngine.configure(networkConfiguration);
         networkEngine.addListener(new MyNetworkAssistantEngineListener());
         networkEngine.initUpnp();
@@ -141,7 +136,7 @@ public class Assistant implements ClipboardOwner {
     }
 
     private void updateTokenServerUrl(String tokenServerUrl) {
-        this.tokenServerUrl = getTokenServerUrl(tokenServerUrl, networkConfiguration.getTokenServerUrl()) + PORT_PARAMS;
+        this.tokenServerUrl = getTokenServerUrl(tokenServerUrl, networkConfiguration.getTokenServerUrl()) + NetworkAssistantEngine.PORT_PARAMS;
         if (!this.tokenServerUrl.startsWith(DEFAULT_TOKEN_SERVER_URL)) {
             System.setProperty("dayon.custom.tokenServer", this.tokenServerUrl.substring(0, this.tokenServerUrl.indexOf('?')));
         } else {
@@ -630,46 +625,7 @@ public class Assistant implements ClipboardOwner {
     }
 
     private void requestToken() throws IOException, InterruptedException, SecurityException {
-        if (!compatibilityModeActive.get() && publicIp != null && (publicIp.equals(activeIp) || activeIp == null)) {
-            boolean closed = !networkEngine.selfTest(publicIp, networkConfiguration.getPort());
-            String iceInfo = null;
-            if (closed) {
-                networkEngine.initIceAgent();
-                iceInfo = networkEngine.getLocalSdpDesc();
-            }
-            Log.debug("Port is " + (closed ? "closed" : "open"));
-            getToken(closed, networkEngine.getLocalAddress(), activeIp, iceInfo);
-            if (iceInfo != null) {
-                networkEngine.markLocalIceInfoPublished();
-            }
-        } else {
-            Log.debug("Assuming port is open");
-            isOwnPortAccessible.set(true);
-            getToken(false, networkEngine.getLocalAddress(), activeIp, null);
-        }
-    }
-
-    private void getToken(boolean closed, String localAddress, String activeAddress, String iceInfo) throws IOException, InterruptedException, SecurityException {
-        String query = format(tokenServerUrl, networkConfiguration.getPort(), closed ? 1 : 0, nullToZeroStr(localAddress));
-        if (activeAddress != null && !activeAddress.equals(publicIp)) {
-            query += "&addr=" + activeAddress;
-        }
-        query = appendIceParam(query, iceInfo);
-        Log.debug("Requesting token using: " + query);
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(query))
-                .header("User-Agent", USER_AGENT)
-                .timeout(Duration.ofSeconds(5))
-                .build();
-        final HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new IOException("Failed to obtain token, status code: " + response.statusCode());
-        }
-        TOKEN.setTokenString(limit(response.body()));
-    }
-
-    private String limit(String string) {
-        return string == null ? null : string.substring(0, Math.min(string.trim().length(), 10));
+        networkEngine.requestToken(TOKEN, tokenServerUrl, publicIp, activeIp, compatibilityModeActive.get());
     }
 
     private Action createStartAction() {
@@ -783,7 +739,7 @@ public class Assistant implements ClipboardOwner {
             final AbstractMap.SimpleEntry<BufferedImage, byte[]> image;
             // synchronized because of the reset onStarting()
             synchronized (prevBufferLOCK) {
-                image = capture.createBufferedImage(prevBuffer, prevWidth, prevHeight);
+                image = createBufferedImage(capture, prevBuffer, prevWidth, prevHeight);
                 prevBuffer = image.getValue();
                 prevWidth = image.getKey().getWidth();
                 prevHeight = image.getKey().getHeight();

@@ -1,7 +1,5 @@
 package mpo.dayon.common.network;
 
-import java.awt.Point;
-import java.awt.im.InputContext;
 import java.io.File;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
@@ -75,9 +73,8 @@ public class NetworkSender {
      * <p/>
      * Assisted 2 assistant.
      */
-    public void sendHello(char osId) {
+    public void sendHello(char osId, String inputLocale) {
         final Version version = Version.get();
-        final String inputLocale = InputContext.getInstance().getLocale().toString();
         send(new NetworkHelloMessage(version.getMajor(), version.getMinor(), osId, inputLocale));
     }
 
@@ -96,7 +93,7 @@ public class NetworkSender {
      * <p/>
      * Assisted 2 assistant.
      */
-    public boolean sendMouseLocation(Point location) {
+    public boolean sendMouseLocation(int x, int y) {
         // No point to buffer old location of the mouse - here the mouse engine
         // is directly connected
         // to that post (i.e., there'no intermediate queue as for the capture
@@ -108,7 +105,7 @@ public class NetworkSender {
             return false;
         }
         try {
-            executor.execute(new MyExecutable(executor, mousePermit, out, new NetworkMouseLocationMessage(location.x, location.y)));
+            executor.execute(new MyExecutable(executor, mousePermit, out, new NetworkMouseLocationMessage(x, y)));
         } catch (RejectedExecutionException ex) {
             mousePermit.release();
         }

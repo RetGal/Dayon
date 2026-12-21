@@ -21,19 +21,10 @@ public class NetworkClipboardFilesMessage extends NetworkMessage {
     private final Long remainingTotalFilesSize;
     private static final long FLUSH_THRESHOLD = NetworkClipboardFilesHelper.MAX_CHUNK_SIZE;
 
-    private static final ObjectInputFilter FILE_METADATA_FILTER = info -> {
-        Class<?> serialClass = info.serialClass();
-        if (serialClass == null) {
-            return ObjectInputFilter.Status.UNDECIDED;
-        }
-        if (serialClass == ArrayList.class || serialClass == FileMetaData.class || serialClass == Object[].class) {
-            return ObjectInputFilter.Status.ALLOWED;
-        }
-        return ObjectInputFilter.Status.REJECTED;
-    };
+    private static final Set<String> ALLOWED_CLASSES = Set.of(ArrayList.class.getName(), FileMetaData.class.getName());
 
-    public static void installFileObjectInputFilter(ObjectInputStream in) {
-        in.setObjectInputFilter(FILE_METADATA_FILTER);
+    public static ObjectInputStream newObjectInputStream(InputStream in) throws IOException {
+        return new AllowListObjectInputStream(in, ALLOWED_CLASSES);
     }
 
     public NetworkClipboardFilesMessage(List<File> files, long remainingTotalFilesSize, String basePath) {
@@ -78,7 +69,7 @@ public class NetworkClipboardFilesMessage extends NetworkMessage {
         return helper;
     }
 
-    @SuppressWarnings("squid:S5135") // false positive: see installFileObjectInputFilter, called by the NetworkAssi*Engines
+    @SuppressWarnings("squid:S5135") // false positive: see newObjectInputStream, called by the NetworkEngine
     private static void initHelper(ObjectInputStream in, NetworkClipboardFilesHelper helper) throws IOException, ClassNotFoundException {
         helper.setTransferId(UUID.randomUUID().toString());
         helper.setFileMetadatas((ArrayList<FileMetaData>) in.readObject());

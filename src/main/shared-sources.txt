@@ -1,0 +1,28 @@
+# Sources (relative to src/main/java) shared with the Android port of the assistant (android/app/build.gradle).
+# Enforced by mpo.dayon.SharedSourcesTest: shared sources must neither use APIs missing on Android
+# (AWT, Swing, ImageIO, java.net.http, ObjectInputFilter, ...) nor desktop-only sources.
+#
+# include <pattern>  shared
+# exclude <pattern>  desktop only
+# replace <pattern>  desktop only, android/app/src/main/java provides its own implementation of the same class
+#
+# Patterns: ** any directories, * any characters within a file or directory name.
+
+include mpo/dayon/common/**
+include mpo/dayon/assistant/control/**
+include mpo/dayon/assistant/decompressor/**
+include mpo/dayon/assistant/network/**
+include mpo/dayon/assistant/utils/**
+include mpo/dayon/assistant/gui/AssistantConfiguration.java
+include mpo/dayon/assistant/gui/AssistantFrameListener.java
+
+exclude mpo/dayon/common/gui/**
+exclude mpo/dayon/common/Runner.java
+exclude mpo/dayon/common/network/ClipboardDispatcher.java
+exclude mpo/dayon/common/network/SystemClipboardHandler.java
+exclude mpo/dayon/common/network/TransferableFiles.java
+
+replace mpo/dayon/common/error/ErrorHandler.java
+replace mpo/dayon/common/error/FatalErrorHandler.java
+replace mpo/dayon/common/network/TransferableImage.java
+replace mpo/dayon/common/utils/CapsLock.java

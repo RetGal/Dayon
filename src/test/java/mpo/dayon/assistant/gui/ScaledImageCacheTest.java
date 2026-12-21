@@ -2,13 +2,12 @@ package mpo.dayon.assistant.gui;
 
 import mpo.dayon.common.capture.Capture;
 import mpo.dayon.common.capture.CaptureTile;
-import mpo.dayon.common.gui.common.Position;
+import mpo.dayon.common.capture.Position;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
@@ -19,6 +18,7 @@ import java.util.Random;
 
 import static java.awt.image.BufferedImage.TYPE_BYTE_GRAY;
 import static java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE;
+import static mpo.dayon.common.gui.common.ImageUtilities.createBufferedImage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -42,7 +42,7 @@ class ScaledImageCacheTest {
     }
 
     private static Capture capture(boolean reset, CaptureTile... dirty) {
-        return new Capture(1, reset, 0, 0, new Dimension(WIDTH, HEIGHT), new Dimension(TILE_SIZE, TILE_SIZE), dirty);
+        return new Capture(1, reset, 0, 0, WIDTH, HEIGHT, TILE_SIZE, TILE_SIZE, dirty);
     }
 
     private static int sample(BufferedImage image, int x, int y) {
@@ -66,8 +66,7 @@ class ScaledImageCacheTest {
     }
 
     private static Capture randomCapture(boolean reset, CaptureTile... dirty) {
-        return new Capture(1, reset, 0, 0, new Dimension(RANDOM_SIZE, RANDOM_SIZE),
-                new Dimension(RANDOM_TILE_SIZE, RANDOM_TILE_SIZE), dirty);
+        return new Capture(1, reset, 0, 0, RANDOM_SIZE, RANDOM_SIZE, RANDOM_TILE_SIZE, RANDOM_TILE_SIZE, dirty);
     }
 
     private static BufferedImage copyOf(BufferedImage image) {
@@ -102,7 +101,7 @@ class ScaledImageCacheTest {
                 tile(1, 4, 0, 20),
                 tile(2, 0, 4, 30),
                 tile(3, 4, 4, 40));
-        final BufferedImage source = capture.createBufferedImage(null, -1, -1).getKey();
+        final BufferedImage source = createBufferedImage(capture, null, -1, -1).getKey();
         final ScaledImageCache cache = new ScaledImageCache();
 
         // when
@@ -127,7 +126,7 @@ class ScaledImageCacheTest {
                 tile(1, 4, 0, 20),
                 tile(2, 0, 4, 30),
                 tile(3, 4, 4, 40));
-        final Map.Entry<BufferedImage, byte[]> firstFrame = firstCapture.createBufferedImage(null, -1, -1);
+        final Map.Entry<BufferedImage, byte[]> firstFrame = createBufferedImage(firstCapture, null, -1, -1);
         final BufferedImage firstScaled = cache.update(firstCapture, firstFrame.getKey(), WIDTH, HEIGHT);
 
         final Capture secondCapture = capture(false,
@@ -135,7 +134,7 @@ class ScaledImageCacheTest {
                 null,
                 null,
                 null);
-        final BufferedImage secondSource = secondCapture.createBufferedImage(firstFrame.getValue(), WIDTH, HEIGHT).getKey();
+        final BufferedImage secondSource = createBufferedImage(secondCapture, firstFrame.getValue(), WIDTH, HEIGHT).getKey();
 
         // when
         final BufferedImage secondScaled = cache.update(secondCapture, secondSource, WIDTH, HEIGHT);
@@ -157,7 +156,7 @@ class ScaledImageCacheTest {
                 tile(1, 4, 0, 20),
                 tile(2, 0, 4, 30),
                 tile(3, 4, 4, 40));
-        final Map.Entry<BufferedImage, byte[]> firstFrame = firstCapture.createBufferedImage(null, -1, -1);
+        final Map.Entry<BufferedImage, byte[]> firstFrame = createBufferedImage(firstCapture, null, -1, -1);
         cache.update(firstCapture, firstFrame.getKey(), WIDTH, HEIGHT);
 
         final Capture secondCapture = capture(false,
@@ -165,7 +164,7 @@ class ScaledImageCacheTest {
                 tile(1, 4, 0, 60),
                 null,
                 null);
-        final BufferedImage secondSource = secondCapture.createBufferedImage(firstFrame.getValue(), WIDTH, HEIGHT).getKey();
+        final BufferedImage secondSource = createBufferedImage(secondCapture, firstFrame.getValue(), WIDTH, HEIGHT).getKey();
         secondSource.getRaster().setSample(1, 5, 0, 99); // change outside the reported dirty tiles
 
         // when
@@ -187,7 +186,7 @@ class ScaledImageCacheTest {
                 tile(1, 4, 0, 20),
                 tile(2, 0, 4, 30),
                 tile(3, 4, 4, 40));
-        final BufferedImage source = capture.createBufferedImage(null, -1, -1).getKey();
+        final BufferedImage source = createBufferedImage(capture, null, -1, -1).getKey();
         final BufferedImage firstScaled = cache.update(capture, source, 4, 4);
 
         // when
@@ -204,7 +203,7 @@ class ScaledImageCacheTest {
     void scalesRandomColorFrameAtNonIntegerFactor() {
         // given
         final Capture capture = randomCapture(true, 4, new Random(42));
-        final BufferedImage source = capture.createBufferedImage(null, -1, -1).getKey();
+        final BufferedImage source = createBufferedImage(capture, null, -1, -1).getKey();
         final ScaledImageCache cache = new ScaledImageCache();
 
         // when
@@ -221,7 +220,7 @@ class ScaledImageCacheTest {
     void scalesRandomGrayFrameAtNonIntegerFactor() {
         // given
         final Capture capture = randomCapture(true, 1, new Random(42));
-        final BufferedImage source = capture.createBufferedImage(null, -1, -1).getKey();
+        final BufferedImage source = createBufferedImage(capture, null, -1, -1).getKey();
         final ScaledImageCache cache = new ScaledImageCache();
 
         // when
@@ -240,7 +239,7 @@ class ScaledImageCacheTest {
         // given a fully scaled random first frame
         final Random random = new Random(42);
         final Capture firstCapture = randomCapture(true, bytesPerPixel, random);
-        final Map.Entry<BufferedImage, byte[]> firstFrame = firstCapture.createBufferedImage(null, -1, -1);
+        final Map.Entry<BufferedImage, byte[]> firstFrame = createBufferedImage(firstCapture, null, -1, -1);
         final ScaledImageCache cache = new ScaledImageCache();
         final BufferedImage scaled = cache.update(firstCapture, firstFrame.getKey(), CANVAS_SIZE, CANVAS_SIZE);
         final BufferedImage before = copyOf(scaled);
@@ -249,7 +248,7 @@ class ScaledImageCacheTest {
         final CaptureTile[] dirty = new CaptureTile[RANDOM_TILE_COUNT];
         dirty[2 * RANDOM_TILES_PER_ROW + 3] = randomTile(random, 3, 2, bytesPerPixel);
         final Capture secondCapture = randomCapture(false, dirty);
-        final BufferedImage secondSource = secondCapture.createBufferedImage(firstFrame.getValue(), RANDOM_SIZE, RANDOM_SIZE).getKey();
+        final BufferedImage secondSource = createBufferedImage(secondCapture, firstFrame.getValue(), RANDOM_SIZE, RANDOM_SIZE).getKey();
 
         // when
         final BufferedImage secondScaled = cache.update(secondCapture, secondSource, CANVAS_SIZE, CANVAS_SIZE);
@@ -273,7 +272,7 @@ class ScaledImageCacheTest {
         // given a fully scaled random gray first frame
         final Random random = new Random(42);
         final Capture firstCapture = randomCapture(true, 1, random);
-        final Map.Entry<BufferedImage, byte[]> firstFrame = firstCapture.createBufferedImage(null, -1, -1);
+        final Map.Entry<BufferedImage, byte[]> firstFrame = createBufferedImage(firstCapture, null, -1, -1);
         final ScaledImageCache cache = new ScaledImageCache();
         final BufferedImage before = copyOf(cache.update(firstCapture, firstFrame.getKey(), CANVAS_SIZE, CANVAS_SIZE));
 
@@ -283,7 +282,7 @@ class ScaledImageCacheTest {
             dirty[i] = randomTile(random, i % RANDOM_TILES_PER_ROW, i / RANDOM_TILES_PER_ROW, 1);
         }
         final Capture secondCapture = randomCapture(false, dirty);
-        final BufferedImage secondSource = secondCapture.createBufferedImage(firstFrame.getValue(), RANDOM_SIZE, RANDOM_SIZE).getKey();
+        final BufferedImage secondSource = createBufferedImage(secondCapture, firstFrame.getValue(), RANDOM_SIZE, RANDOM_SIZE).getKey();
         // and a change in the bottom right tile, which is not reported dirty: only a full redraw picks it up
         for (int y = RANDOM_SIZE - RANDOM_TILE_SIZE; y < RANDOM_SIZE; y++) {
             for (int x = RANDOM_SIZE - RANDOM_TILE_SIZE; x < RANDOM_SIZE; x++) {

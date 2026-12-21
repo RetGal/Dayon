@@ -172,12 +172,6 @@ class SystemUtilitiesTest {
 	}
 
 	@Test
-	void shouldObtainTheDefaultLookAndFeel() {
-		// when, then
-		assertNotNull(getDefaultLookAndFeel());
-	}
-
-	@Test
 	void safeCloseClosesAllCloseablesAndIgnoresErrors() {
 		// given
 		AtomicBoolean closed = new AtomicBoolean(false);

@@ -1,6 +1,5 @@
 package mpo.dayon.assistant.control;
 
-import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,13 +15,22 @@ import mpo.dayon.common.network.message.NetworkKeyControlMessage;
 import mpo.dayon.common.network.message.NetworkMouseControlMessage;
 import mpo.dayon.common.utils.CapsLock;
 
-import static java.awt.event.KeyEvent.VK_CAPS_LOCK;
 import static java.lang.String.format;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.PRESSED;
 import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState.RELEASED;
 
 public class ControlEngine implements AssistantFrameListener {
+	// mouse button values as defined by java.awt.event.MouseEvent
+	public static final int BUTTON1 = 1;
+
+	public static final int BUTTON2 = 2;
+
+	public static final int BUTTON3 = 3;
+
+	// java.awt.event.KeyEvent.VK_CAPS_LOCK
+	static final int VK_CAPS_LOCK = 0x14;
+
 	private final NetworkAssistantEngine network;
 
 	private final ThreadPoolExecutor executor;
@@ -70,13 +78,13 @@ public class ControlEngine implements AssistantFrameListener {
 	}
 
 	private static int getActingMouseButton(final int button) {
-		if (MouseEvent.BUTTON1 == button) {
+		if (BUTTON1 == button) {
 			return NetworkMouseControlMessage.BUTTON1;
 		}
-		if (MouseEvent.BUTTON2 == button) {
+		if (BUTTON2 == button) {
 			return NetworkMouseControlMessage.BUTTON2;
 		}
-		if (MouseEvent.BUTTON3 == button) {
+		if (BUTTON3 == button) {
 			return NetworkMouseControlMessage.BUTTON3;
 		}
 		return NetworkMouseControlMessage.UNDEFINED;

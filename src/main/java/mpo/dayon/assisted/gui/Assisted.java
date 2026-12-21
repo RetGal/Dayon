@@ -19,7 +19,9 @@ import mpo.dayon.common.gui.common.ImageNames;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.ClipboardDispatcher;
 import mpo.dayon.common.network.NetworkEngine;
+import mpo.dayon.common.network.SystemClipboardHandler;
 import mpo.dayon.common.network.Token;
+import mpo.dayon.common.network.TransferableImage;
 import mpo.dayon.common.network.message.*;
 import mpo.dayon.common.network.transport.SessionTransport;
 
@@ -41,6 +43,7 @@ import static java.lang.String.valueOf;
 import static mpo.dayon.assisted.network.NetworkAssistedEngine.resolveToken;
 import static mpo.dayon.common.babylon.Babylon.translate;
 import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
+import static mpo.dayon.common.gui.common.GuiUtilities.getDefaultLookAndFeel;
 import static mpo.dayon.common.gui.common.ImageUtilities.getOrCreateIcon;
 import static mpo.dayon.common.utils.SystemUtilities.*;
 
@@ -55,6 +58,8 @@ public class Assisted implements Subscriber, ClipboardOwner {
     private static boolean isWayland = false;
 
     private String tokenServerUrl;
+
+    private final SystemClipboardHandler clipboard = new SystemClipboardHandler(this);
 
     private AssistedFrame frame;
 
@@ -144,7 +149,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
                 new RobotNetworkControlMessageHandler(),
                 this::onClipboardRequested,
                 this::onScreenshotRequested,
-                this
+                clipboard
         );
     }
 
@@ -448,7 +453,8 @@ public class Assisted implements Subscriber, ClipboardOwner {
     private void onScreenshotRequested() {
         Log.info("Screenshot request received");
         try {
-            NetworkEngine.setClipboardContents(new Robot().createScreenCapture(ScreenUtilities.getSharedScreenSize()), this);
+            final TransferableImage screenshot = new TransferableImage(new Robot().createScreenCapture(ScreenUtilities.getSharedScreenSize()));
+            NetworkEngine.setClipboardContents(screenshot, clipboard);
         } catch (AWTException e) {
             Log.error("Failed to capture screen", e);
         }
