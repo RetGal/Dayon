@@ -108,8 +108,6 @@ public class Assistant implements ClipboardOwner {
 
     private final AtomicBoolean compatibilityModeActive = new AtomicBoolean(false);
 
-    private volatile boolean sessionInterrupted;
-
     private String[] tokenServerUrlsFromYaml = {};
 
     public Assistant(String tokenServerUrl, String language) {
@@ -877,12 +875,7 @@ public class Assistant implements ClipboardOwner {
         @Override
         public void onConnected(SessionTransport connection, char osId, String inputLocale, int peerMajorVersion) {
             assureCompatibility(peerMajorVersion);
-            if (sessionInterrupted) {
-                sessionInterrupted = false;
-                sendCaptureConfiguration(captureEngineConfiguration);
-            } else {
-                sendEngineConfigurations();
-            }
+            sendEngineConfigurations();
             frame.resetCanvas();
             frame.onSessionStarted(osId, inputLocale, peerMajorVersion);
         }
@@ -945,7 +938,6 @@ public class Assistant implements ClipboardOwner {
 
         @Override
         public void onSessionInterrupted() {
-            sessionInterrupted = true;
             if (controlEngine != null) {
                 controlEngine.reset();
             }
@@ -956,7 +948,6 @@ public class Assistant implements ClipboardOwner {
          */
         @Override
         public void onDisconnecting() {
-            sessionInterrupted = false;
             if (controlEngine != null) {
                 controlEngine.reset();
             }
@@ -966,7 +957,6 @@ public class Assistant implements ClipboardOwner {
 
         @Override
         public void onTerminating() {
-            sessionInterrupted = false;
             if (controlEngine != null) {
                 controlEngine.reset();
             }
@@ -977,7 +967,6 @@ public class Assistant implements ClipboardOwner {
 
         @Override
         public void onIOError(IOException error) {
-            sessionInterrupted = false;
             if (controlEngine != null) {
                 controlEngine.reset();
             }
