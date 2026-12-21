@@ -52,7 +52,7 @@
 
 	<target name="build" depends="compile" description="Build the jar">
 		<jar destfile="${dir.build}/dayon.jar">
-			<zipfileset src="${dir.binfile}/lib/xz-1.12.jar" excludes="META-INF/**"/>
+			<zipfileset src="${dir.binfile}/lib/xz-1.13.jar" excludes="META-INF/**"/>
 			<zipfileset src="${dir.binfile}/lib/ice4j-3.2-24-g172f341.jar" excludes="META-INF/**,reference.conf*"/>
 			<zipfileset src="${dir.binfile}/lib/jitsi-utils-1.0-153-gd5c0102.jar" excludes="META-INF/**"/>
 			<zipfileset src="${dir.binfile}/lib/jitsi-metaconfig-1.0-18-ge06bc45.jar" excludes="META-INF/**,"/>
