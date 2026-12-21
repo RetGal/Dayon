@@ -448,7 +448,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 if (iceInfo == null) {
                     return;
                 }
-                if (isReusable(previousIceInfo, iceInfo, iceDeadline)) {
+                if (isStale(previousIceInfo, iceInfo, iceDeadline)) {
                     pause(ICE_INFO_POLL_INTERVAL_MS);
                     continue;
                 }
@@ -485,13 +485,9 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         return token.getIceInfo();
     }
 
-    private static boolean isReusable(String previousIceInfo, String iceInfo, long iceDeadline) {
+    private static boolean isStale(String previousIceInfo, String iceInfo, long iceDeadline) {
         // the previous description belongs to a dead agent; bounded so an unchanged valid one is still used
-        if (previousIceInfo != null && iceInfo.equals(previousIceInfo)
-                && System.nanoTime() < iceDeadline) {
-            return true;
-        }
-        return false;
+        return iceInfo.equals(previousIceInfo) && System.nanoTime() < iceDeadline;
     }
 
     private boolean needsPeerStatusRefresh(String previousIceInfo) {
