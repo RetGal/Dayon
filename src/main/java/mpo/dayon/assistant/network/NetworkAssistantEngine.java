@@ -645,6 +645,8 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 case GOODBYE:
                     fireOnTerminating();
                     return false;
+                case HEARTBEAT:
+                    return true;
                 case HELLO:
                     fireOnConnected(connection, receiveHello());
                     return true;
@@ -689,6 +691,10 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         }
         configuration.setMonochromePeer(!isColoredVersion(hello.getMajor()));
         configuration.setTerminablePeer(isTerminable(hello.getMajor()));
+        if (isHeartbeating(hello.getMajor())) {
+            connection.setReadTimeout(HEARTBEAT_TIMEOUT_MS);
+            sender.startHeartbeat(HEARTBEAT_INTERVAL_MS);
+        }
         return hello;
     }
 

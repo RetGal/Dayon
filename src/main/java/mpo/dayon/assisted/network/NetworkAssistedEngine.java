@@ -54,6 +54,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     private static final int SESSION_QUEUE_SIZE = 1;
     private static final int RECEIVER_STARTUP_DELAY_MS = 100;
     private static final long RECONNECT_DELAY_MS = 1500L;
+    private static final long RECONNECT_WINDOW_MS = 60_000L;
     private static final int RANDOM_PORT_START = 1026;
     private static final int RANDOM_PORT_RANGE = 8976;
     private static final int LEGACY_ICE_CONNECT_TIMEOUT_MS = 3000;
@@ -118,21 +119,38 @@ public class NetworkAssistedEngine extends NetworkEngine
 
     // connect to the assistant using the given token, which may be blank
     public void connect(Token token, int connectionTimeoutMs) {
-        if (isCancelled()) {
-            Log.info("Connection attempt cancelled");
-            return;
-        }
-        connection = null;
+        connect(token, connectionTimeoutMs, 0L);
+    }
+
+    private void connect(Token token, int connectionTimeoutMs, long reconnectionWindowMs) {
         this.token = token;
         this.connectionTimeout = connectionTimeoutMs;
-        try {
-            startSession();
-        } catch (IOException e) {
-            if (!abortIfCancelled()) {
-                handleConnectFailure(e);
+        final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(reconnectionWindowMs);
+        while (true) {
+            if (isCancelled()) {
+                Log.info("Connection attempt cancelled");
+                return;
             }
-        } catch (NoSuchAlgorithmException | KeyManagementException | CertificateEncodingException e) {
-            FatalErrorHandler.bye(e.getMessage(), e);
+            connection = null;
+            try {
+                startSession();
+                return;
+            } catch (IOException e) {
+                if (abortIfCancelled()) {
+                    return;
+                }
+                // a started receiver handles its own failure
+                if (receiver != null || System.nanoTime() >= deadline) {
+                    handleConnectFailure(e);
+                    return;
+                }
+                Log.warn("Reconnect failed, retrying: " + e.getMessage());
+                closeConnections();
+                pause(RECONNECT_DELAY_MS);
+            } catch (NoSuchAlgorithmException | KeyManagementException | CertificateEncodingException e) {
+                FatalErrorHandler.bye(e.getMessage(), e);
+                return;
+            }
         }
     }
 
@@ -723,7 +741,7 @@ public class NetworkAssistedEngine extends NetworkEngine
                 return;
             }
             Log.warn("Session was interrupted - reconnect");
-            connect(token, connectionTimeout);
+            connect(token, connectionTimeout, RECONNECT_WINDOW_MS);
         }
     }
 
@@ -762,6 +780,10 @@ public class NetworkAssistedEngine extends NetworkEngine
                     cancelling.set(true);
                     break;
                 case PING:
+                    break;
+                case HEARTBEAT:
+                    connection.setReadTimeout(HEARTBEAT_TIMEOUT_MS);
+                    sender.heartbeat();
                     break;
                 default:
                     throw new IOException(format(UNSUPPORTED_TYPE, type));

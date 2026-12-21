@@ -7,10 +7,9 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import mpo.dayon.common.network.message.*;
@@ -26,7 +25,7 @@ import mpo.dayon.common.version.Version;
 public class NetworkSender {
     private final ObjectOutputStream out;
 
-    private ThreadPoolExecutor executor;
+    private ScheduledThreadPoolExecutor executor;
 
     private Semaphore semaphore;
 
@@ -47,9 +46,13 @@ public class NetworkSender {
         //
         // We're serializing access to the output stream (i.e., socket) (!)
         this.queueSize = queueSize;
-        executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
+        executor = new ScheduledThreadPoolExecutor(1);
         executor.setThreadFactory(new DefaultThreadFactoryEx("NetworkSender"));
         semaphore = new Semaphore(queueSize, true);
+    }
+
+    public void startHeartbeat(long intervalMs) {
+        executor.scheduleAtFixedRate(this::heartbeat, intervalMs, intervalMs, TimeUnit.MILLISECONDS);
     }
 
     public void cancel() {
@@ -212,6 +215,10 @@ public class NetworkSender {
      */
     public void ping() {
         send(false, new NetworkPingMessage());
+    }
+
+    public void heartbeat() {
+        send(false, new NetworkHeartbeatMessage());
     }
 
     private void send(boolean acquireSemaphore, NetworkMessage message) {

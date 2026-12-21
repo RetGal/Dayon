@@ -117,6 +117,11 @@ public final class TcpSessionTransport implements SessionTransport {
     }
 
     @Override
+    public void setReadTimeout(int timeoutMs) throws IOException {
+        socket.setSoTimeout(timeoutMs);
+    }
+
+    @Override
     public InetAddress getRemoteAddress() {
         return socket.getInetAddress();
     }

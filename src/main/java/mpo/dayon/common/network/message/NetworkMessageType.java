@@ -74,6 +74,11 @@ public enum NetworkMessageType {
 	/**
 	 * A screenshot creation request.
 	 */
-	SCREENSHOT_REQUEST
+	SCREENSHOT_REQUEST,
 
-	}
+	/**
+	 * A keep-alive, echoed by the assisted.
+	 */
+	HEARTBEAT
+
+	}
