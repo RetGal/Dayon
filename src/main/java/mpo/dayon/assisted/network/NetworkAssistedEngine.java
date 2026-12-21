@@ -191,7 +191,13 @@ public class NetworkAssistedEngine extends NetworkEngine
     private void startSession() throws IOException, NoSuchAlgorithmException, KeyManagementException, CertificateEncodingException {
         Log.debug(token.toString());
         sslSocketFactory = CustomTrustManager.initSslContext(false).getSocketFactory();
-        isRevertedConnection = false;
+        if (isRevertedConnection) {
+            // the assistant reconnects to the port it knows from the RVS
+            fireOnAccepting(token.getLocalPort());
+            startServer(token.getLocalPort());
+            completeConnection();
+            return;
+        }
 
         // only a description a previous session used is stale; the GUI may already have resolved the current one
         final String previousIceInfo = consumedPeerIceInfo;
@@ -726,15 +732,9 @@ public class NetworkAssistedEngine extends NetworkEngine
                 // on the receiver thread, so no race with a session being torn down
                 freeIceAgent();
                 fireOnDisconnecting();
-                if (!isRevertedConnection) {
-                    cleanUpUpnp();
-                }
+                cleanUpUpnp();
                 return;
             }
-            if (isRevertedConnection) {
-                return;
-            }
-            cleanUpUpnp();
             pause(RECONNECT_DELAY_MS);
             if (isCancelled()) {
                 Log.info("Reconnect cancelled");
