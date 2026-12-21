@@ -144,7 +144,7 @@ public class NetworkAssistedEngine extends NetworkEngine
                     handleConnectFailure(e);
                     return;
                 }
-                Log.warn("Reconnect failed, retrying: " + e.getMessage());
+                Log.warn("Reconnect failed, retrying: " + e);
                 closeConnections();
                 pause(RECONNECT_DELAY_MS);
             } catch (NoSuchAlgorithmException | KeyManagementException | CertificateEncodingException e) {
@@ -268,6 +268,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         final boolean iceExpected = token.getIceInfo() != null;
         final boolean reusable = isIceAgentReusable();
         final int localPort = reusable ? token.getLocalPort() : detectEnvironment();
+        boolean published = false;
 
         if (iceExpected) {
             // an ICE agent is single-use
@@ -277,14 +278,16 @@ public class NetworkAssistedEngine extends NetworkEngine
             }
             // a stale assistant description would fail all checks; not needed when reverting to TCP
             if (!Boolean.TRUE.equals(isOwnPortAccessible.get())) {
-                awaitAssistantIceChange(previousIceInfo, localPort);
+                published = awaitAssistantIceChange(previousIceInfo, localPort);
             }
         }
         if (isCancelled()) {
             // publishing could overwrite the description of a newer attempt
             return false;
         }
-        checkAndUpdateRVS(localPort, false, iceExpected ? getLocalSdpDesc() : null);
+        if (!published) {
+            checkAndUpdateRVS(localPort, false, iceExpected ? getLocalSdpDesc() : null);
+        }
         Log.debug(String.valueOf(token));
         applyTokenToConfiguration();
 
@@ -304,25 +307,27 @@ public class NetworkAssistedEngine extends NetworkEngine
         return false;
     }
 
-    // waits (bounded) for the assistant to publish an ICE description different from the previous one
-    private void awaitAssistantIceChange(String previousIceInfo, int localPort) throws IOException {
+    // waits (bounded) for the assistant to publish an ICE description different from the previous one, publishing ours
+    private boolean awaitAssistantIceChange(String previousIceInfo, int localPort) throws IOException {
         if (previousIceInfo == null) {
-            return;
+            return false;
         }
+        final String localSdp = getLocalSdpDesc();
         final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ICE_INFO_WAIT_MS);
         while (!isCancelled()) {
-            checkAndUpdateRVS(localPort, false, null);
+            checkAndUpdateRVS(localPort, false, localSdp);
             final String current = token.getIceInfo();
             // null only means not published yet
             if (current != null && !current.equals(previousIceInfo)) {
-                return;
+                return true;
             }
             if (System.nanoTime() >= deadline) {
                 Log.warn("Assistant did not publish a new ICE description - using the current one");
-                return;
+                return true;
             }
             pause(ICE_INFO_POLL_INTERVAL_MS);
         }
+        return false;
     }
 
     private boolean isDirectConnectionPossible(boolean assistantInSameNetwork) {
