@@ -1,31 +1,32 @@
 package mpo.dayon.common.capture;
 
-import mpo.dayon.common.gui.common.Position;
 import org.junit.jupiter.api.Test;
 
-import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.util.AbstractMap;
 
+import static mpo.dayon.common.gui.common.ImageUtilities.createBufferedImage;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CaptureTest {
 
-    private static final Dimension CAPTURE_DIMENSION = new Dimension(4, 4);
-    private static final Dimension TILE_DIMENSION = new Dimension(2, 2);
+    private static final int CAPTURE_WIDTH = 4;
+    private static final int CAPTURE_HEIGHT = 4;
+    private static final int TILE_WIDTH = 2;
+    private static final int TILE_HEIGHT = 2;
 
     private static CaptureTile tile(int id, byte... data) {
         return new CaptureTile(id, id, new Position((id % 2) * 2, (id / 2) * 2), 2, 2, data);
     }
 
     private static Capture capture(CaptureTile... dirty) {
-        return new Capture(1, true, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION, dirty);
+        return new Capture(1, true, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, dirty);
     }
 
     @Test
     void exposesItsValues() {
         // given
-        final Capture capture = new Capture(42, true, 3, 2, CAPTURE_DIMENSION, TILE_DIMENSION, new CaptureTile[] { tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1) });
+        final Capture capture = new Capture(42, true, 3, 2, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, new CaptureTile[] { tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1) });
 
         // when, then
         assertEquals(42, capture.getId());
@@ -43,7 +44,7 @@ class CaptureTest {
     void copiesTheDirtyTileArrayOnCreation() {
         // given
         final CaptureTile[] dirty = { tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1), null };
-        final Capture capture = new Capture(1, false, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION, dirty);
+        final Capture capture = new Capture(1, false, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, dirty);
 
         // when
         dirty[0] = null;
@@ -77,11 +78,11 @@ class CaptureTest {
     @Test
     void mergesMissingTilesOfOlderCaptures() {
         // given
-        final Capture newer = new Capture(2, false, 1, 0, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture newer = new Capture(2, false, 1, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1), null, null, null });
-        final Capture olderOne = new Capture(1, false, 2, 1, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture olderOne = new Capture(1, false, 2, 1, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { null, tile(1, (byte) 2, (byte) 2, (byte) 2, (byte) 2), null, null });
-        final Capture olderTwo = new Capture(0, false, 3, 1, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture olderTwo = new Capture(0, false, 3, 1, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { null, null, tile(2, (byte) 3, (byte) 3, (byte) 3, (byte) 3), null });
 
         // when
@@ -101,9 +102,9 @@ class CaptureTest {
     @Test
     void preservesResetWhenMergingAnOlderCapture() {
         // given
-        final Capture newer = new Capture(2, false, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture newer = new Capture(2, false, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { null, null, null, tile(3, (byte) 4, (byte) 4, (byte) 4, (byte) 4) });
-        final Capture olderReset = new Capture(1, true, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture olderReset = new Capture(1, true, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] {
                         tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1),
                         tile(1, (byte) 2, (byte) 2, (byte) 2, (byte) 2),
@@ -122,9 +123,9 @@ class CaptureTest {
     @Test
     void keepsTheNewerTilesWhileMerging() {
         // given
-        final Capture newer = new Capture(2, false, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture newer = new Capture(2, false, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { tile(0, (byte) 9, (byte) 9, (byte) 9, (byte) 9), null, null, null });
-        final Capture older = new Capture(1, false, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture older = new Capture(1, false, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1), null, null, null });
 
         // when
@@ -137,9 +138,9 @@ class CaptureTest {
     @Test
     void doesNotMergeCapturesWithADifferentTileCount() {
         // given
-        final Capture newer = new Capture(2, false, 0, 0, CAPTURE_DIMENSION, TILE_DIMENSION,
+        final Capture newer = new Capture(2, false, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT,
                 new CaptureTile[] { tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1), null, null, null });
-        final Capture older = new Capture(1, false, 5, 4, new Dimension(2, 2), TILE_DIMENSION, new CaptureTile[] { tile(0, (byte) 2, (byte) 2, (byte) 2, (byte) 2) });
+        final Capture older = new Capture(1, false, 5, 4, 2, 2, TILE_WIDTH, TILE_HEIGHT, new CaptureTile[] { tile(0, (byte) 2, (byte) 2, (byte) 2, (byte) 2) });
 
         // when
         newer.mergeDirtyTiles(new Capture[] { older });
@@ -160,7 +161,7 @@ class CaptureTest {
                 tile(3, (byte) 4, (byte) 4, (byte) 4, (byte) 4));
 
         // when
-        final AbstractMap.SimpleEntry<BufferedImage, byte[]> entry = capture.createBufferedImage(null, 0, 0);
+        final AbstractMap.SimpleEntry<BufferedImage, byte[]> entry = createBufferedImage(capture, null, 0, 0);
 
         // then
         assertArrayEquals(new byte[] { 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 4, 4, 3, 3, 4, 4 }, entry.getValue());
@@ -176,10 +177,10 @@ class CaptureTest {
         for (int idx = 0; idx < pixelData.length; idx++) {
             pixelData[idx] = (byte) (idx + 1);
         }
-        final Capture capture = new Capture(1, true, 0, 0, new Dimension(2, 2), new Dimension(2, 2), new CaptureTile[] { tile(0, pixelData) });
+        final Capture capture = new Capture(1, true, 0, 0, 2, 2, 2, 2, new CaptureTile[] { tile(0, pixelData) });
 
         // when
-        final AbstractMap.SimpleEntry<BufferedImage, byte[]> entry = capture.createBufferedImage(null, 0, 0);
+        final AbstractMap.SimpleEntry<BufferedImage, byte[]> entry = createBufferedImage(capture, null, 0, 0);
 
         // then
         assertArrayEquals(pixelData, entry.getValue());
@@ -193,12 +194,12 @@ class CaptureTest {
         // given
         final Capture capture = capture(tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1), tile(1, (byte) 1, (byte) 1, (byte) 1, (byte) 1),
                 tile(2, (byte) 1, (byte) 1, (byte) 1, (byte) 1), tile(3, (byte) 1, (byte) 1, (byte) 1, (byte) 1));
-        final byte[] previous = capture.createBufferedImage(null, 0, 0).getValue();
+        final byte[] previous = createBufferedImage(capture, null, 0, 0).getValue();
 
         // when
-        final byte[] reused = capture.createBufferedImage(previous, 4, 4).getValue();
-        final byte[] notReused = capture.createBufferedImage(previous, 8, 8).getValue();
-        final byte[] wrongSize = capture.createBufferedImage(new byte[3], 4, 4).getValue();
+        final byte[] reused = createBufferedImage(capture, previous, 4, 4).getValue();
+        final byte[] notReused = createBufferedImage(capture, previous, 8, 8).getValue();
+        final byte[] wrongSize = createBufferedImage(capture, new byte[3], 4, 4).getValue();
 
         // then
         assertSame(previous, reused);

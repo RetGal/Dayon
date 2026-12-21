@@ -1,5 +1,6 @@
 package mpo.dayon.common;
 
+import mpo.dayon.common.security.KeystorePreparation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -285,7 +286,7 @@ class RunnerTest {
         prepareKeystoreAsync(tempDir.toFile());
 
         // then
-        assertDoesNotThrow(Runner::awaitKeystorePrepared);
+        assertDoesNotThrow(KeystorePreparation::await);
         assertEquals("existing", Files.readString(keystore));
     }
 

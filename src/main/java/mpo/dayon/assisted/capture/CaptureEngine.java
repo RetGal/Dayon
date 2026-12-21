@@ -14,7 +14,7 @@ import mpo.dayon.common.capture.Gray8Bits;
 import mpo.dayon.common.concurrent.RunnableEx;
 import mpo.dayon.common.configuration.ReConfigurable;
 import mpo.dayon.common.event.Listeners;
-import mpo.dayon.common.gui.common.Position;
+import mpo.dayon.common.capture.Position;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.utils.UnitUtilities;
 
@@ -177,7 +177,8 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
             if (dirty != null) {
                 final boolean resetCapture = reset;
                 reset = false;
-                final Capture capture = new Capture(captureId, resetCapture, skipped, 0, captureDimension, TILE_DIMENSION, dirty);
+                final Capture capture = new Capture(captureId, resetCapture, skipped, 0,
+                        captureDimension.width, captureDimension.height, TILE_DIMENSION.width, TILE_DIMENSION.height, dirty);
                 fireOnCaptured(capture); // might update the capture (i.e., merging with previous not sent yet)
                 updatePreviousCapture(dirty);
             }

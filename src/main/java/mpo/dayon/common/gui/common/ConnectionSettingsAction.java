@@ -4,11 +4,6 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.io.IOException;
-import java.net.ProxySelector;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,19 +11,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import mpo.dayon.common.log.Log;
+import mpo.dayon.common.network.HttpUtilities;
 
 import static java.awt.GridBagConstraints.HORIZONTAL;
 import static java.lang.String.format;
 import static mpo.dayon.common.babylon.Babylon.translate;
 import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
 import static mpo.dayon.common.gui.common.ImageUtilities.getOrCreateIcon;
-import static mpo.dayon.common.network.NetworkEngine.USER_AGENT;
 import static mpo.dayon.common.utils.SystemUtilities.isValidPortNumber;
 import static mpo.dayon.common.utils.SystemUtilities.isValidUrl;
 
 public abstract class ConnectionSettingsAction extends AbstractAction {
-
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder().proxy(ProxySelector.getDefault()).build();
 
     private static final String CUSTOM = "custom";
 
@@ -252,12 +245,7 @@ public abstract class ConnectionSettingsAction extends AbstractAction {
     private static String getTokenServerVersion(String tokenServer) {
         CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
             try {
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(tokenServer))
-                        .header("User-Agent", USER_AGENT)
-                        .timeout(Duration.ofSeconds(5))
-                        .build();
-                HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+                final HttpUtilities.Response response = HttpUtilities.get(tokenServer, Duration.ofSeconds(5));
                 if (response.statusCode() != 200 || !response.body().startsWith("v.")) {
                     return null;
                 }

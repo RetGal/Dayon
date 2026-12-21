@@ -1,6 +1,5 @@
 package mpo.dayon.common.squeeze;
 
-import java.awt.*;
 import java.io.DataInputStream;
 import java.io.IOException;
 
@@ -150,8 +149,6 @@ public final class Compressor {
         final int tileHeight = requireRange("tile height", in.readShort(), MIN_VALUE, MAX_HEIGHT);
         final long tileCount = CaptureTile.getTileCount(captureWidth, captureHeight, tileWidth, tileHeight);
         validateTileCount(tileCount);
-        final Dimension captureDimension = new Dimension(captureWidth, captureHeight);
-        final Dimension tileDimension = new Dimension(tileWidth, tileHeight);
         final CaptureTile.XYWH[] xywh = CaptureTile.getXYWH(captureWidth, captureHeight, tileWidth, tileHeight);
         final CaptureTile[] dirty = new CaptureTile[xywh.length];
         int idx = 0;
@@ -180,7 +177,7 @@ public final class Compressor {
                 idx += (-markerCount + 1);
             }
         }
-        return new Capture(cId, cReset, cSkipped, cMerged, captureDimension, tileDimension, dirty);
+        return new Capture(cId, cReset, cSkipped, cMerged, captureWidth, captureHeight, tileWidth, tileHeight, dirty);
     }
 
     private static void validateTileCount(long tileCount) throws IOException {

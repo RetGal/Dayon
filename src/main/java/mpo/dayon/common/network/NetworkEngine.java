@@ -22,19 +22,10 @@ import org.ice4j.security.LongTermCredential;
 import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLServerSocket;
 import javax.sdp.SdpException;
-import java.awt.*;
-import java.awt.datatransfer.ClipboardOwner;
-import java.awt.datatransfer.StringSelection;
-import java.awt.image.BufferedImage;
 import java.io.*;
 import java.net.InetSocketAddress;
-import java.net.ProxySelector;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyManagementException;
@@ -69,9 +60,6 @@ import static mpo.dayon.common.utils.SystemUtilities.*;
  * both the sending and the receiving sides.
  */
 public abstract class NetworkEngine {
-
-    public static final String USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0";
-    public static final HttpClient HTTP_CLIENT = HttpClient.newBuilder().proxy(ProxySelector.getDefault()).build();
 
     protected static final String UNSUPPORTED_TYPE = "Unsupported message type [%s]!";
     protected static final long ICE_TIMEOUT_MS = 10_000L;
@@ -148,26 +136,25 @@ public abstract class NetworkEngine {
         }
     }
 
-    protected static void setClipboardContents(String string, ClipboardOwner clipboardOwner) {
+    protected static void setClipboardContents(String string, ClipboardHandler clipboard) {
         Log.debug(CLIPBOARD_DEBUG, () -> string);
-        StringSelection stringSelection = new StringSelection(string);
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(stringSelection, clipboardOwner);
+        clipboard.setText(string);
     }
 
-    public static void setClipboardContents(BufferedImage image, ClipboardOwner clipboardOwner) {
+    public static void setClipboardContents(TransferableImage image, ClipboardHandler clipboard) {
         Log.debug(CLIPBOARD_DEBUG, () -> format("%dx%d", image.getWidth(), image.getHeight()));
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new TransferableImage(image), clipboardOwner);
+        clipboard.setImage(image);
     }
 
-    private static void setClipboardContents(List<File> files, ClipboardOwner clipboardOwner) {
+    private static void setClipboardContents(List<File> files, ClipboardHandler clipboard) {
         Log.debug(CLIPBOARD_DEBUG, () -> String.valueOf(files));
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new TransferableFiles(files), clipboardOwner);
+        clipboard.setFiles(files);
     }
 
-    private static NetworkClipboardFilesHelper handleNetworkClipboardFilesHelper(NetworkClipboardFilesHelper filesHelper, ClipboardOwner clipboardOwner) {
+    private static NetworkClipboardFilesHelper handleNetworkClipboardFilesHelper(NetworkClipboardFilesHelper filesHelper, ClipboardHandler clipboard) {
         if (filesHelper.isDone()) {
             filesHelper.close();
-            setClipboardContents(filesHelper.getFiles(), clipboardOwner);
+            setClipboardContents(filesHelper.getFiles(), clipboard);
             return new NetworkClipboardFilesHelper();
         }
         return filesHelper;
@@ -234,7 +221,7 @@ public abstract class NetworkEngine {
                 && MessageDigest.isEqual(expectedReconnectPeerFingerprint, candidateFingerprint);
     }
 
-    protected void handleIncomingClipboardFiles(ObjectInputStream fileIn, ClipboardOwner clipboardOwner) throws IOException {
+    protected void handleIncomingClipboardFiles(ObjectInputStream fileIn, ClipboardHandler clipboard) throws IOException {
         String tmpDir = getTempDir();
         NetworkClipboardFilesHelper filesHelper = new NetworkClipboardFilesHelper();
 
@@ -256,7 +243,7 @@ public abstract class NetworkEngine {
 
                     if (type.equals(CLIPBOARD_FILES)) {
                         filesHelper = handleNetworkClipboardFilesHelper(NetworkClipboardFilesMessage.unmarshall(fileIn,
-                                filesHelper, tmpDir), clipboardOwner);
+                                filesHelper, tmpDir), clipboard);
                         if (filesHelper.isDone()) {
                             fireOnClipboardReceived();
                         }
@@ -324,16 +311,14 @@ public abstract class NetworkEngine {
             throw new IOException("Connection not established");
         }
         try {
-            in = new ObjectInputStream(new BufferedInputStream(connection.getInputStream()));
-            NetworkClipboardGraphicMessage.installImageObjectInputFilter(in);
+            in = NetworkClipboardGraphicMessage.newObjectInputStream(new BufferedInputStream(connection.getInputStream()));
         } catch (StreamCorruptedException ex) {
             throw new IOException("version.wrong");
         }
     }
 
     protected void createFileInputStream() throws IOException {
-        fileIn = new ObjectInputStream(new BufferedInputStream(fileConnection.getInputStream()));
-        NetworkClipboardFilesMessage.installFileObjectInputFilter(fileIn);
+        fileIn = NetworkClipboardFilesMessage.newObjectInputStream(new BufferedInputStream(fileConnection.getInputStream()));
     }
 
     // only the current file receiver may tear down the session
@@ -372,13 +357,8 @@ public abstract class NetworkEngine {
         return localAddress;
     }
 
-    protected static HttpResponse<String> httpGet(String url, Duration timeout) throws IOException, InterruptedException {
-        final HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("User-Agent", USER_AGENT)
-                .timeout(timeout)
-                .build();
-        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    protected static HttpUtilities.Response httpGet(String url, Duration timeout) throws IOException, InterruptedException {
+        return HttpUtilities.get(url, timeout);
     }
 
     protected static String tokenServerUrl() {

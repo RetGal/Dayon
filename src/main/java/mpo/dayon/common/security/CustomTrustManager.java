@@ -40,10 +40,12 @@ public class CustomTrustManager implements X509TrustManager {
 	@SuppressWarnings("squid:S6437") // pro forma password, without security relevance
 	public static SSLContext initSslContext(boolean compatibilityMode) throws NoSuchAlgorithmException, IOException, KeyManagementException {
 		final char[] keyStorePass = "spasspass".toCharArray();
-		KeyManagerFactory kmf = KeyManagerFactory.getInstance("SunX509");
+		// SunX509 on the desktop, PKIX on Android
+		KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
 		Path keystorePath = Paths.get(new File(getProperty("dayon.home"), "keystore.jks").getAbsolutePath());
 		try {
-			KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+			// the desktop default, loads JKS too; Android defaults to BKS
+			KeyStore keyStore = KeyStore.getInstance("PKCS12");
 			try (InputStream inputStream = compatibilityMode || !keystorePath.toFile().exists()
 					? CustomTrustManager.class.getResourceAsStream("/trust/X509")
 					: Files.newInputStream(keystorePath)) {

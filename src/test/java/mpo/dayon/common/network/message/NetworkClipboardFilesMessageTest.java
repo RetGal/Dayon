@@ -70,8 +70,7 @@ class NetworkClipboardFilesMessageTest {
         }
 
         // when
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertEquals(NetworkMessageType.CLIPBOARD_FILES, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
             NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
             do {
@@ -103,8 +102,7 @@ class NetworkClipboardFilesMessageTest {
 
         // when
         NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertEquals(NetworkMessageType.CLIPBOARD_FILES, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
             do {
                 helper = NetworkClipboardFilesMessage.unmarshall(in, helper, target.toString());
@@ -130,8 +128,7 @@ class NetworkClipboardFilesMessageTest {
         final Path target = Files.createDirectories(tempDir.resolve("target"));
 
         // when, then
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertEquals(NetworkMessageType.CLIPBOARD_FILES, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
             final NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
             final NetworkClipboardFilesHelper incomplete = NetworkClipboardFilesMessage.unmarshall(in, helper, target.toString());
@@ -163,8 +160,7 @@ class NetworkClipboardFilesMessageTest {
         final Path target = Files.createDirectories(tempDir.resolve("target"));
 
         // when
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertEquals(NetworkMessageType.CLIPBOARD_FILES, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
             NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
             do {
@@ -192,8 +188,7 @@ class NetworkClipboardFilesMessageTest {
         final NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
 
         // when, then
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             final IOException error = assertThrows(IOException.class,
                     () -> NetworkClipboardFilesMessage.unmarshall(in, helper, target.toString()));
             assertEquals("Path escapes transfer directory", error.getMessage());
@@ -212,8 +207,7 @@ class NetworkClipboardFilesMessageTest {
         final NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
 
         // when, then
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertThrows(InvalidClassException.class,
                     () -> NetworkClipboardFilesMessage.unmarshall(in, helper, tempDir.toString()));
         }
@@ -277,8 +271,7 @@ class NetworkClipboardFilesMessageTest {
 
         // when
         NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertEquals(NetworkMessageType.CLIPBOARD_FILES, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
             do {
                 helper = NetworkClipboardFilesMessage.unmarshall(in, helper, target.toString());
@@ -350,8 +343,7 @@ class NetworkClipboardFilesMessageTest {
 
         // when
         NetworkClipboardFilesHelper helper = new NetworkClipboardFilesHelper();
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardFilesMessage.installFileObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardFilesMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertEquals(NetworkMessageType.CLIPBOARD_FILES, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
             helper = NetworkClipboardFilesMessage.unmarshall(in, helper, target.toString());
             final byte[] buffer = helper.getReadBuffer();

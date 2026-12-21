@@ -1,7 +1,7 @@
 package mpo.dayon.common.capture;
 
 import mpo.dayon.common.buffer.MemByteBuffer;
-import mpo.dayon.common.gui.common.Position;
+import mpo.dayon.common.capture.Position;
 import org.junit.jupiter.api.Test;
 
 import java.util.zip.Adler32;

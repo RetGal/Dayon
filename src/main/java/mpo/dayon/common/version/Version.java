@@ -1,11 +1,9 @@
 package mpo.dayon.common.version;
 
 import mpo.dayon.common.log.Log;
+import mpo.dayon.common.network.HttpUtilities;
 
 import java.io.IOException;
-import java.net.ProxySelector;
-import java.net.URI;
-import java.net.http.*;
 import java.time.Duration;
 
 public class Version {
@@ -62,18 +60,7 @@ public class Version {
     public String getLatestRelease() {
         if (latestVersion == null) {
             try {
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(RELEASE_LOCATION + "latest"))
-                        .timeout(Duration.ofSeconds(5))
-                        .method("HEAD", HttpRequest.BodyPublishers.noBody())
-                        .build();
-                // HttpClient doesn't implement AutoCloseable nor close before Java 21!
-                @SuppressWarnings("squid:S2095")
-                HttpClient client = HttpClient.newBuilder()
-                        .proxy(ProxySelector.getDefault())
-                        .build();
-                HttpHeaders responseHeaders = client.send(request, HttpResponse.BodyHandlers.discarding()).headers();
-                String latestLocation = responseHeaders.firstValue("Location").orElse(null);
+                String latestLocation = HttpUtilities.headLocation(RELEASE_LOCATION + "latest", Duration.ofSeconds(5));
                 if (latestLocation != null) {
                     latestVersion = latestLocation.substring(latestLocation.lastIndexOf('v'));
                 } else {

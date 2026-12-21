@@ -3,16 +3,16 @@ package mpo.dayon.common.squeeze;
 import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.capture.Capture;
 import mpo.dayon.common.capture.CaptureTile;
-import mpo.dayon.common.gui.common.Position;
+import mpo.dayon.common.capture.Position;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Arrays;
 
+import static mpo.dayon.common.gui.common.ImageUtilities.createBufferedImage;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompressorTest {
@@ -41,7 +41,7 @@ class CompressorTest {
 
     private static Capture capture(boolean reset, CaptureTile... dirty) {
         // the wire format does not carry the skipped count - it is overwritten by the merged count
-        return new Capture(42, reset, 2, 2, new Dimension(CAPTURE_WIDTH, CAPTURE_HEIGHT), new Dimension(TILE_WIDTH, TILE_HEIGHT), dirty);
+        return new Capture(42, reset, 2, 2, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, dirty);
     }
 
     private static Capture singleLevelCapture(boolean reset) {
@@ -85,7 +85,7 @@ class CompressorTest {
         // given
         final Compressor compressor = Compressor.get(method);
         final CaptureTile multiLevel = tile(0, (byte) 5, (byte) 6, (byte) 7, (byte) 8);
-        final Capture capture = new Capture(7, false, 0, 0, new Dimension(2, 2), new Dimension(2, 2), new CaptureTile[] { multiLevel });
+        final Capture capture = new Capture(7, false, 0, 0, 2, 2, 2, 2, new CaptureTile[] { multiLevel });
 
         // when
         final MemByteBuffer compressed = compressor.compress(new NullTileCache(), capture);
@@ -128,7 +128,7 @@ class CompressorTest {
         for (int idx = 0; idx < tileCount; idx++) {
             dirty[idx] = new CaptureTile(idx, idx, new Position(idx, idx), 1, 1, new byte[] { (byte) idx });
         }
-        final Capture capture = new Capture(1, false, 0, 0, new Dimension(tileCount, 1), new Dimension(1, 1), dirty);
+        final Capture capture = new Capture(1, false, 0, 0, tileCount, 1, 1, 1, dirty);
 
         // when
         final MemByteBuffer compressed = compressor.compress(new NullTileCache(), capture);
@@ -146,7 +146,7 @@ class CompressorTest {
         // given
         final Compressor compressor = Compressor.get(CompressionMethod.ZIP);
         final int tileCount = 256;
-        final Capture capture = new Capture(1, false, 0, 0, new Dimension(tileCount, 1), new Dimension(1, 1), new CaptureTile[tileCount]);
+        final Capture capture = new Capture(1, false, 0, 0, tileCount, 1, 1, 1, new CaptureTile[tileCount]);
 
         // when
         final MemByteBuffer compressed = compressor.compress(new NullTileCache(), capture);
@@ -160,7 +160,7 @@ class CompressorTest {
     void reusesCachedTilesOverConsecutiveCaptures() throws IOException {
         // given
         final Compressor compressor = Compressor.get(CompressionMethod.ZIP);
-        final Capture capture = new Capture(1, false, 0, 0, new Dimension(2, 2), new Dimension(2, 2), new CaptureTile[] { multiLevelTile(0) });
+        final Capture capture = new Capture(1, false, 0, 0, 2, 2, 2, 2, new CaptureTile[] { multiLevelTile(0) });
         final RegularTileCache encodingCache = new RegularTileCache(10, 5);
         final RegularTileCache decodingCache = new RegularTileCache(10, 5);
 
@@ -214,7 +214,7 @@ class CompressorTest {
     void decompressesUnknownCacheReferencesToABlackTile() throws IOException {
         // given
         final Compressor compressor = Compressor.get(CompressionMethod.ZIP);
-        final Capture capture = new Capture(1, false, 0, 0, new Dimension(2, 2), new Dimension(2, 2), new CaptureTile[] { multiLevelTile(0) });
+        final Capture capture = new Capture(1, false, 0, 0, 2, 2, 2, 2, new CaptureTile[] { multiLevelTile(0) });
         final RegularTileCache cache = new RegularTileCache(10, 5);
         compressor.compress(cache, capture);
         // the second capture only references the tile of the first one
@@ -286,12 +286,12 @@ class CompressorTest {
         final CaptureTile[] dirty = new CaptureTile[4];
         dirty[0] = new CaptureTile(0, 1, new Position(0, 0), TILE_WIDTH, TILE_HEIGHT, black);
         dirty[1] = new CaptureTile(1, 2, new Position(TILE_WIDTH, 0), TILE_WIDTH, TILE_HEIGHT, red);
-        final Capture capture = new Capture(1, true, 0, 0, new Dimension(CAPTURE_WIDTH, CAPTURE_HEIGHT), new Dimension(TILE_WIDTH, TILE_HEIGHT), dirty);
+        final Capture capture = new Capture(1, true, 0, 0, CAPTURE_WIDTH, CAPTURE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, dirty);
         final Compressor compressor = Compressor.get(method);
 
         // when
         final Capture decompressed = compressor.decompress(new NullTileCache(), compressor.compress(new NullTileCache(), capture));
-        final BufferedImage image = decompressed.createBufferedImage(null, 0, 0).getKey();
+        final BufferedImage image = createBufferedImage(decompressed, null, 0, 0).getKey();
 
         // then
         assertEquals(TILE_SIZE * 4, decompressed.getDirtyTiles()[0].getCapture().size());

@@ -1,5 +1,6 @@
 package mpo.dayon.common.gui.common;
 
+import mpo.dayon.common.capture.Position;
 import mpo.dayon.common.preference.Preferences;
 import org.junit.jupiter.api.Test;
 

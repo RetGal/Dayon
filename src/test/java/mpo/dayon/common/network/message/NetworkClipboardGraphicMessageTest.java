@@ -38,8 +38,7 @@ class NetworkClipboardGraphicMessageTest {
         out.flush();
 
         // when
-        final ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()));
-        NetworkClipboardGraphicMessage.installImageObjectInputFilter(in);
+        final ObjectInputStream in = NetworkClipboardGraphicMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()));
         assertEquals(NetworkMessageType.CLIPBOARD_GRAPHIC, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
         final NetworkClipboardGraphicMessage unmarshalled = NetworkClipboardGraphicMessage.unmarshall(in);
 
@@ -63,8 +62,7 @@ class NetworkClipboardGraphicMessageTest {
         out.flush();
 
         // when
-        final ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()));
-        NetworkClipboardGraphicMessage.installImageObjectInputFilter(in);
+        final ObjectInputStream in = NetworkClipboardGraphicMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()));
         assertEquals(NetworkMessageType.CLIPBOARD_GRAPHIC, NetworkMessage.unmarshallEnum(in, NetworkMessageType.class));
         final NetworkClipboardGraphicMessage unmarshalled = NetworkClipboardGraphicMessage.unmarshall(in);
 
@@ -83,8 +81,7 @@ class NetworkClipboardGraphicMessageTest {
         }
 
         // when, then
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            NetworkClipboardGraphicMessage.installImageObjectInputFilter(in);
+        try (ObjectInputStream in = NetworkClipboardGraphicMessage.newObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             assertThrows(InvalidClassException.class, () -> NetworkClipboardGraphicMessage.unmarshall(in));
         }
     }

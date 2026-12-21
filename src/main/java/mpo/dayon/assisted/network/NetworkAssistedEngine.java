@@ -4,7 +4,6 @@ import com.dosse.upnp.UPnP;
 import mpo.dayon.assisted.control.NetworkControlMessageHandler;
 import mpo.dayon.assisted.mouse.MouseEngineListener;
 import mpo.dayon.assisted.utils.ScreenUtilities;
-import mpo.dayon.common.Runner;
 import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.assisted.compressor.CompressorEngineListener;
@@ -13,6 +12,8 @@ import mpo.dayon.common.configuration.ReConfigurable;
 import mpo.dayon.common.error.FatalErrorHandler;
 import mpo.dayon.common.event.Listeners;
 import mpo.dayon.common.log.Log;
+import mpo.dayon.common.network.ClipboardHandler;
+import mpo.dayon.common.network.HttpUtilities;
 import mpo.dayon.common.network.NetworkEngine;
 import mpo.dayon.common.network.SdpUtils;
 import mpo.dayon.common.network.Token;
@@ -20,6 +21,7 @@ import mpo.dayon.common.network.message.*;
 import mpo.dayon.common.network.transport.SessionTransport;
 import mpo.dayon.common.network.transport.TcpSessionTransport;
 import mpo.dayon.common.security.CustomTrustManager;
+import mpo.dayon.common.security.KeystorePreparation;
 import mpo.dayon.common.squeeze.CompressionMethod;
 import org.ice4j.TransportAddress;
 import org.ice4j.ice.*;
@@ -28,12 +30,10 @@ import org.ice4j.ice.Component;
 import javax.net.ssl.*;
 import javax.sdp.SdpException;
 import java.awt.*;
-import java.awt.datatransfer.ClipboardOwner;
-import java.awt.datatransfer.DataFlavor;
+import java.awt.im.InputContext;
 import java.beans.PropertyChangeEvent;
 import java.io.*;
 import java.net.*;
-import java.net.http.HttpResponse;
 import java.security.KeyManagementException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -68,7 +68,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     private final NetworkControlMessageHandler controlHandler;
     private final NetworkClipboardRequestMessageHandler clipboardRequestHandler;
     private final NetworkScreenshotRequestMessageHandler screenshotRequestHandler;
-    private final ClipboardOwner clipboardOwner;
+    private final ClipboardHandler clipboard;
     private final Listeners<NetworkAssistedEngineListener> listeners = new Listeners<>();
     private final char osId = System.getProperty("os.name").toLowerCase(Locale.ROOT).charAt(0);
     private final SecureRandom random = new SecureRandom();
@@ -91,13 +91,13 @@ public class NetworkAssistedEngine extends NetworkEngine
                                  NetworkCompressorConfigurationMessageHandler compressorConfigurationHandler,
                                  NetworkControlMessageHandler controlHandler,
                                  NetworkClipboardRequestMessageHandler clipboardRequestHandler,
-                                 NetworkScreenshotRequestMessageHandler screenshotRequestHandler, ClipboardOwner clipboardOwner) {
+                                 NetworkScreenshotRequestMessageHandler screenshotRequestHandler, ClipboardHandler clipboard) {
         this.captureConfigurationHandler = captureConfigurationHandler;
         this.compressorConfigurationHandler = compressorConfigurationHandler;
         this.controlHandler = controlHandler;
         this.clipboardRequestHandler = clipboardRequestHandler;
         this.screenshotRequestHandler = screenshotRequestHandler;
-        this.clipboardOwner = clipboardOwner;
+        this.clipboard = clipboard;
     }
 
     public NetworkAssistedEngineConfiguration getConfiguration() {
@@ -192,7 +192,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     }
 
     private void startSession() throws IOException, NoSuchAlgorithmException, KeyManagementException, CertificateEncodingException {
-        Runner.awaitKeystorePrepared();
+        KeystorePreparation.await();
         Log.debug(token.toString());
         sslSocketFactory = CustomTrustManager.initSslContext(false).getSocketFactory();
         if (isRevertedConnection) {
@@ -361,7 +361,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         receiver.start();
         pause(RECEIVER_STARTUP_DELAY_MS);
         initSender(SESSION_QUEUE_SIZE);
-        sender.sendHello(osId);
+        sender.sendHello(osId, InputContext.getInstance().getLocale().toString());
         rememberMainPeerIdentity();
         if (isRevertedConnection) {
             revertedPeerFingerprint = connection.getPeerCertificateFingerprint();
@@ -713,7 +713,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         final String query = appendIceParam(format(tokenServerUrl, URLEncoder.encode(token, UTF_8), port, toInt(open),
                 nullToZeroStr(localAddress)), iceInfo);
         Log.debug("Resolving token using: " + query);
-        HttpResponse<String> response = httpGet(query, Duration.ofSeconds(5));
+        HttpUtilities.Response response = httpGet(query, Duration.ofSeconds(5));
         if (response.statusCode() != 200) {
             throw new IOException("Failed to obtain token, status code: " + response.statusCode());
         }
@@ -841,18 +841,18 @@ public class NetworkAssistedEngine extends NetworkEngine
     }
 
     private void handleClipboardText(NetworkClipboardTextMessage message) {
-        setClipboardContents(message.getText(), clipboardOwner);
+        setClipboardContents(message.getText(), clipboard);
         sender.ping();
     }
 
     private void handleClipboardGraphic(NetworkClipboardGraphicMessage message) {
-        setClipboardContents(message.getGraphic().getTransferData(DataFlavor.imageFlavor), clipboardOwner);
+        setClipboardContents(message.getGraphic(), clipboard);
         sender.ping();
     }
 
     private void fileReceivingLoop() {
         try {
-            handleIncomingClipboardFiles(fileIn, clipboardOwner);
+            handleIncomingClipboardFiles(fileIn, clipboard);
         } catch (IOException ex) {
             handleFileReceiverError();
         }
@@ -877,7 +877,8 @@ public class NetworkAssistedEngine extends NetworkEngine
      */
     @Override
     public boolean onLocationUpdated(Point location) {
-        return sender == null || sender.sendMouseLocation(ScreenUtilities.toRelativeLocation(location));
+        final Point relative = ScreenUtilities.toRelativeLocation(location);
+        return sender == null || sender.sendMouseLocation(relative.x, relative.y);
     }
 
     public void sendResizeScreen(int width, int height) {

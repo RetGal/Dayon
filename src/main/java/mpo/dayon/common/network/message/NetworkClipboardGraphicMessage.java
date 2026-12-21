@@ -2,23 +2,15 @@ package mpo.dayon.common.network.message;
 
 import mpo.dayon.common.network.TransferableImage;
 
-import java.awt.datatransfer.DataFlavor;
 import java.io.IOException;
-import java.io.ObjectInputFilter;
+import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.Set;
 
 public class NetworkClipboardGraphicMessage extends NetworkMessage {
 
-    private static final ObjectInputFilter TRANSFERABLE_IMAGE_FILTER = info -> {
-        Class<?> serialClass = info.serialClass();
-        if (serialClass == null) {
-            return ObjectInputFilter.Status.UNDECIDED;
-        }
-        return serialClass == TransferableImage.class
-                ? ObjectInputFilter.Status.ALLOWED
-                : ObjectInputFilter.Status.REJECTED;
-    };
+    private static final Set<String> ALLOWED_CLASSES = Set.of(TransferableImage.class.getName());
 
     private TransferableImage payload;
     private int size;
@@ -27,22 +19,24 @@ public class NetworkClipboardGraphicMessage extends NetworkMessage {
         if (payload == null) {
             return;
         }
-        this.payload = new TransferableImage(payload.getTransferData(DataFlavor.imageFlavor));
-        // this is just a rather rough estimation
-        this.size = payload.getTransferData(DataFlavor.imageFlavor) != null ? payload.getTransferData(DataFlavor.imageFlavor).getData().getDataBuffer().getSize() * 4 : 0;
+        this.payload = payload;
+        this.size = payload.getEstimatedSize();
     }
 
-    public static void installImageObjectInputFilter(ObjectInputStream in) {
-        in.setObjectInputFilter(TRANSFERABLE_IMAGE_FILTER);
+    /**
+     * The main stream only carries this one serialized class
+     */
+    public static ObjectInputStream newObjectInputStream(InputStream in) throws IOException {
+        return new AllowListObjectInputStream(in, ALLOWED_CLASSES);
     }
 
-    @SuppressWarnings("squid:S5135") // false positive: see installImageObjectInputFilter, called by the NetworkEngine
+    @SuppressWarnings("squid:S5135") // false positive: see newObjectInputStream, called by the NetworkEngine
     public static NetworkClipboardGraphicMessage unmarshall(ObjectInputStream in) throws IOException, ClassNotFoundException {
         return new NetworkClipboardGraphicMessage((TransferableImage) in.readUnshared());
     }
 
     public TransferableImage getGraphic() {
-        return payload != null ? new TransferableImage(payload.getTransferData(DataFlavor.imageFlavor)) : null;
+        return payload;
     }
 
     @Override

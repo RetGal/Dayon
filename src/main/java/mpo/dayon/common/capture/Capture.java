@@ -1,15 +1,5 @@
 package mpo.dayon.common.capture;
 
-import java.awt.*;
-import java.awt.color.ColorSpace;
-import java.awt.image.BufferedImage;
-import java.awt.image.ColorModel;
-import java.awt.image.ComponentColorModel;
-import java.awt.image.DataBuffer;
-import java.awt.image.DataBufferByte;
-import java.awt.image.Raster;
-import java.awt.image.WritableRaster;
-import java.util.AbstractMap;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -18,10 +8,6 @@ import mpo.dayon.common.log.Log;
 import static java.util.Arrays.stream;
 
 public class Capture {
-	private static final ColorModel CM_GRAY = new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_GRAY), new int[]{8}, false, false, Transparency.OPAQUE, DataBuffer.TYPE_BYTE);
-
-	private static final ColorModel CM_SRGB = new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_sRGB), false, false, Transparency.OPAQUE, DataBuffer.TYPE_BYTE);
-
 	private final int id;
 
 	private boolean reset;
@@ -36,19 +22,26 @@ public class Capture {
 	 */
 	private final AtomicInteger merged;
 
-	private final Dimension captureDimension;
+	private final int width;
 
-	private final Dimension tileDimension;
+	private final int height;
+
+	private final int tWidth;
+
+	private final int tHeight;
 
 	private final CaptureTile[] dirty;
 
-	public Capture(int captureId, boolean reset, int skipped, int merged, Dimension captureDimension, Dimension tileDimension, CaptureTile[] dirty) {
+	@SuppressWarnings("squid:S107")
+	public Capture(int captureId, boolean reset, int skipped, int merged, int width, int height, int tWidth, int tHeight, CaptureTile[] dirty) {
 		this.id = captureId;
 		this.reset = reset;
 		this.skipped = new AtomicInteger(skipped);
 		this.merged = new AtomicInteger(merged);
-		this.captureDimension = new Dimension(captureDimension);
-		this.tileDimension = new Dimension(tileDimension);
+		this.width = width;
+		this.height = height;
+		this.tWidth = tWidth;
+		this.tHeight = tHeight;
 		this.dirty = dirty.clone();
 	}
 
@@ -99,19 +92,19 @@ public class Capture {
 	}
 
 	public int getWidth() {
-		return captureDimension.width;
+		return width;
 	}
 
 	public int getHeight() {
-		return captureDimension.height;
+		return height;
 	}
 
 	public int getTWidth() {
-		return tileDimension.width;
+		return tWidth;
 	}
 
 	public int getTHeight() {
-		return tileDimension.height;
+		return tHeight;
 	}
 
 	public int getDirtyTileCount() {
@@ -161,7 +154,7 @@ public class Capture {
 				split = true;
 			}
 		}
-		return split ? new Capture(id, false, 0, 0, captureDimension, tileDimension, moved) : null;
+		return split ? new Capture(id, false, 0, 0, width, height, tWidth, tHeight, moved) : null;
 	}
 
 	/**
@@ -191,21 +184,20 @@ public class Capture {
 	}
 
 	/**
-	 * Tile-rectangle buffer to screen-rectangle buffer either monochromatic, 1 byte per pixel or color, 4 bytes per pixel.
+	 * True if the tiles carry 1 byte (gray level) per pixel, false for 4 bytes (unused, R, G, B) per pixel.
 	 */
-	public AbstractMap.SimpleEntry<BufferedImage, byte[]> createBufferedImage(byte[] prevBuffer, int prevWidth, int prevHeight) {
-		final boolean isGray = stream(dirty)
-				.anyMatch(tile -> tile != null && tile.getCapture().size() == tile.getWidth() * tile.getHeight());
-		return isGray ? createBufferedImage(prevBuffer, prevWidth, prevHeight, 1, CM_GRAY, new int[] { 0 }) :
-				createBufferedImage(prevBuffer, prevWidth, prevHeight, 4, CM_SRGB, new int[] { 1, 2, 3 });
+	public boolean isGray() {
+		return stream(dirty).anyMatch(tile -> tile != null && tile.getCapture().size() == tile.getWidth() * tile.getHeight());
 	}
 
-	private AbstractMap.SimpleEntry<BufferedImage, byte[]> createBufferedImage(byte[] prevBuffer, int prevWidth, int prevHeight, int pixelStride, ColorModel colorModel, int[] bandOffsets) {
-		final int capWidth = captureDimension.width;
-		final int capHeight = captureDimension.height;
-		final int scanlineStride = capWidth * pixelStride;
-		final int bufferSize = scanlineStride * capHeight;
-		final byte[] buffer = (prevBuffer != null && capWidth == prevWidth && capHeight == prevHeight && prevBuffer.length == bufferSize) ? prevBuffer : new byte[bufferSize];
+	/**
+	 * Tile-rectangle buffer to screen-rectangle buffer either monochromatic, 1 byte per pixel or color, 4 bytes per pixel.
+	 * The previous buffer is reused (updated in place) if its geometry matches.
+	 */
+	public byte[] createScreenBuffer(byte[] prevBuffer, int prevWidth, int prevHeight, int pixelStride) {
+		final int scanlineStride = width * pixelStride;
+		final int bufferSize = scanlineStride * height;
+		final byte[] buffer = (prevBuffer != null && width == prevWidth && height == prevHeight && prevBuffer.length == bufferSize) ? prevBuffer : new byte[bufferSize];
 		stream(dirty)
 			.parallel()
 			.filter(Objects::nonNull)
@@ -218,9 +210,6 @@ public class Capture {
 					destPos += scanlineStride;
 				}
 			});
-
-		final DataBufferByte dbuffer = new DataBufferByte(buffer, buffer.length);
-		final WritableRaster raster = Raster.createInterleavedRaster(dbuffer, capWidth, capHeight, scanlineStride, pixelStride, bandOffsets, null);
-		return new AbstractMap.SimpleEntry<>(new BufferedImage(colorModel, raster, false, null), buffer);
+		return buffer;
 	}
 }

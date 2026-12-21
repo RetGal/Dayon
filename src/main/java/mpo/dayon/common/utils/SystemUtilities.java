@@ -1,7 +1,5 @@
 package mpo.dayon.common.utils;
 
-import javax.swing.*;
-import javax.swing.plaf.metal.MetalLookAndFeel;
 import java.io.*;
 import java.math.BigInteger;
 import java.net.*;
@@ -145,15 +143,6 @@ public final class SystemUtilities {
             thread.interrupt();
         }
         return null;
-    }
-
-    public static String getDefaultLookAndFeel() {
-        for (UIManager.LookAndFeelInfo lookAndFeelInfo : UIManager.getInstalledLookAndFeels()) {
-            if (lookAndFeelInfo.getName().equals("Nimbus")) {
-                return lookAndFeelInfo.getClassName();
-            }
-        }
-        return MetalLookAndFeel.class.getName();
     }
 
     public static boolean isSnapped() {

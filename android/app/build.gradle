@@ -1,0 +1,168 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+
+plugins {
+    id 'com.android.application'
+}
+
+// The desktop sources listed in src/main/shared-sources.txt are compiled as they are; the classes marked
+// "replace" there are provided by this project (same package and API).
+def desktop = rootProject.file('../src/main')
+def desktopVersion = (rootProject.file('../pom.xml').text =~ /<version>([^<]+)<\/version>/)[0][1]
+def includes = []
+def excludes = []
+new File(desktop, 'shared-sources.txt').eachLine { line ->
+    def entry = line.trim()
+    if (entry && !entry.startsWith('#')) {
+        def (directive, pattern) = entry.split(/\s+/, 2)
+        (directive == 'include' ? includes : excludes) << pattern
+    }
+}
+def syncSharedJava = tasks.register('syncSharedJava', SyncSharedFiles) {
+    sources = fileTree(new File(desktop, 'java')) {
+        include includes
+        exclude excludes
+    }
+    outputDir = layout.buildDirectory.dir('generated/shared/java')
+}
+def syncSharedResources = tasks.register('syncSharedResources', SyncSharedFiles) {
+    sources = fileTree(new File(desktop, 'resources')) {
+        include 'Babylon*.properties', 'reference.conf'
+    }
+    outputDir = layout.buildDirectory.dir('generated/shared/resources')
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        // generated, i.e. read-only in Android Studio: edit the desktop originals
+        variant.sources.java.addGeneratedSourceDirectory(syncSharedJava, { it.outputDir })
+        variant.sources.resources.addGeneratedSourceDirectory(syncSharedResources, { it.outputDir })
+        variant.instrumentation.transformClassesWith(BackportsFactory, InstrumentationScope.ALL) {}
+        variant.instrumentation.transformClassesWith(RelocateJainSipFactory, InstrumentationScope.ALL) {}
+    }
+}
+
+android {
+    namespace = 'mpo.dayon.android'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = 'mpo.dayon.assistant'
+        minSdk = 33
+        targetSdk = 37
+        versionCode = 1
+        versionName = desktopVersion
+    }
+
+    lint {
+        // the shared desktop sources must work down to minSdk as well
+        checkGeneratedSources = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation files('../../lib/com/dosse/upnp/WaifUPnP/1.3.3/WaifUPnP-1.3.3.jar')
+    implementation 'org.tukaani:xz:1.13'
+    implementation('org.jitsi:ice4j:3.2-24-g172f341') {
+        // left out of the desktop jar as well, see pom.xml
+        exclude group: 'net.java.dev.jna'
+        exclude group: 'com.googlecode.json-simple'
+        exclude group: 'com.fasterxml.jackson.core'
+    }
+}
+
+abstract class SyncSharedFiles extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    FileTree sources
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @Inject
+    abstract FileSystemOperations getFileSystem()
+
+    @TaskAction
+    void sync() {
+        fileSystem.sync { spec ->
+            spec.from(sources)
+            spec.into(outputDir)
+        }
+    }
+}
+
+/**
+ * Redirects library calls to JDK methods missing on Android to mpo.dayon.android.Backports.
+ */
+abstract class BackportsFactory implements AsmClassVisitorFactory<InstrumentationParameters.None> {
+    private static final Set<String> BACKPORTED = ['java/net/NetworkInterface.networkInterfaces'] as Set
+
+    @Override
+    ClassVisitor createClassVisitor(ClassContext classContext, ClassVisitor next) {
+        new ClassVisitor(Opcodes.ASM9, next) {
+            @Override
+            MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                new MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, descriptor, signature, exceptions)) {
+                    @Override
+                    void visitMethodInsn(int opcode, String owner, String method, String methodDescriptor, boolean isInterface) {
+                        if (opcode == Opcodes.INVOKESTATIC && BACKPORTED.contains(owner + '.' + method)) {
+                            super.visitMethodInsn(opcode, 'mpo/dayon/android/Backports', method, methodDescriptor, false)
+                        } else {
+                            super.visitMethodInsn(opcode, owner, method, methodDescriptor, isInterface)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    boolean isInstrumentable(ClassData classData) {
+        classData.className == 'org.ice4j.ice.harvest.HostCandidateHarvester'
+    }
+}
+
+/**
+ * Android's boot classpath carries an old jain-sip (gov.nist.*), whose classes would be loaded instead of ours:
+ * ours are relocated, class name strings (Class.forName) included.
+ */
+abstract class RelocateJainSipFactory implements AsmClassVisitorFactory<InstrumentationParameters.None> {
+    private static final String FROM = 'gov/nist/'
+    private static final String TO = 'mpo/dayon/shaded/gov/nist/'
+
+    @Override
+    ClassVisitor createClassVisitor(ClassContext classContext, ClassVisitor next) {
+        new ClassRemapper(next, new Remapper() {
+            @Override
+            String map(String internalName) {
+                internalName.startsWith(FROM) ? TO + internalName.substring(FROM.length()) : internalName
+            }
+
+            @Override
+            Object mapValue(Object value) {
+                if (value instanceof String && value.startsWith(FROM.replace('/', '.'))) {
+                    return TO.replace('/', '.') + value.substring(FROM.length())
+                }
+                super.mapValue(value)
+            }
+        })
+    }
+
+    @Override
+    boolean isInstrumentable(ClassData classData) {
+        ['gov.nist.', 'org.opentelecoms.', 'org.ice4j.'].any { classData.className.startsWith(it) }
+    }
+}
