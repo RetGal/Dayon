@@ -114,6 +114,10 @@ public class Version {
         return major > 16 || major == 0;
     }
 
+    public static boolean isHeartbeating(int major) {
+        return major > 19 || major == 0;
+    }
+
     static boolean isProd(int major, int minor) {
         return major + minor > 0;
     }

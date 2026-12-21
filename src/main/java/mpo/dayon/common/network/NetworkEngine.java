@@ -71,64 +71,43 @@ import static mpo.dayon.common.utils.SystemUtilities.*;
 public abstract class NetworkEngine {
 
     public static final String USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0";
-
     public static final HttpClient HTTP_CLIENT = HttpClient.newBuilder().proxy(ProxySelector.getDefault()).build();
 
     protected static final String UNSUPPORTED_TYPE = "Unsupported message type [%s]!";
-
     protected static final long ICE_TIMEOUT_MS = 10_000L;
-
     protected static final long CONTROLLING_ICE_TIMEOUT_MS = 15_000L;
-
     protected static final long ICE_INFO_WAIT_MS = 20_000L;
-
     protected static final long ICE_INFO_POLL_INTERVAL_MS = 2_000L;
+    protected static final long HEARTBEAT_INTERVAL_MS = 5_000L;
+    protected static final int HEARTBEAT_TIMEOUT_MS = 20_000;
 
     private static final String CLIPBOARD_DEBUG = "setClipboardContents %s";
-
     private static final String WHATSMYIP_SERVER_URL = "https://fensterkitt.ch/dayon/whatismyip.php";
-
     private static final String[][] STUN_SERVERS = {
         {"stun.nextcloud.com", "443"}, {"stun.freeswitch.org", "3478"}, {"stun.gigaset.net", "3478"},
         {"stun.gmx.net", "3478"}, {"stun.voipgate.com","3478"}, {"sonetel.com","3478"}, {"stun.mixvoip.com","3478"}
     };
 
     protected NetworkSender sender; // out
-
     private NetworkSender fileSender; // file out
-
     protected Thread receiver; // in
-
     protected ObjectInputStream in;
-
     protected Thread fileReceiver; // file in
-
     protected ObjectInputStream fileIn;
-
     protected SSLServerSocket server;
-
     protected SessionTransport connection;
-
     protected SessionTransport fileConnection;
 
     protected Agent iceAgent;
-
     protected IceMediaStream mediaStream;
-
     protected String consumedPeerIceInfo;
 
     protected final AtomicBoolean cancelling = new AtomicBoolean(false);
-
     private final Object upnpEnabledLOCK = new Object();
-
     private Boolean upnpEnabled;
-
     public static AtomicReference<Boolean> isOwnPortAccessible = new AtomicReference<>();
-
     private String localAddress = null;
-
     private byte[] mainPeerCertificateFingerprint;
-
     private byte[] expectedReconnectPeerFingerprint;
 
     /**

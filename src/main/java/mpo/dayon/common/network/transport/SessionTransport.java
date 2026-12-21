@@ -24,6 +24,10 @@ public interface SessionTransport extends Closeable {
 
     boolean isConnected();
 
+    // ICE detects a silent peer itself
+    default void setReadTimeout(int timeoutMs) throws IOException {
+    }
+
     // peer address, or {@code null} if not yet known
     InetAddress getRemoteAddress();
 

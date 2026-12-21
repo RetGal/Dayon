@@ -142,4 +142,13 @@ class VersionTest {
         assertTrue(isColoredVersion(that.getMajor()));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "20.0.0,true", "0.0.0,true", "19.1.0,false", "18.0.0,false" })
+    void isHeartbeatingShouldOnlyBeTrueForPeersSendingHeartbeats(String version, boolean expected) {
+        // given
+        Version peer = new Version(version);
+
+        // when then
+        assertEquals(expected, isHeartbeating(peer.getMajor()));
+    }
 }
