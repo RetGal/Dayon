@@ -13,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,12 +24,15 @@ import static mpo.dayon.common.utils.SystemUtilities.*;
 
 public interface Runner {
 
+    AtomicReference<CompletableFuture<Void>> KEYSTORE_PREPARATION =
+            new AtomicReference<>(CompletableFuture.completedFuture(null));
+
     static void main(String[] args) {
         Runner.setDebug(args);
         final File appHomeDir = Runner.getOrCreateAppHomeDir();
         Map<String, String> programArgs = Runner.extractProgramArgs(args);
         String language = Runner.overrideLocale(programArgs.get("lang"));
-        Runner.prepareKeystore(appHomeDir);
+        Runner.prepareKeystoreAsync(appHomeDir);
         SwingUtilities.invokeLater(() -> {
             Runner.logAppInfo(hasAssistant(args) ? "dayon_assistant" : "dayon_assisted");
             try {
@@ -98,6 +103,14 @@ public interface Runner {
         }
         System.setProperty("dayon.home", appHomeDir.getAbsolutePath());
         return appHomeDir;
+    }
+
+    static void prepareKeystoreAsync(File appHomeDir) {
+        KEYSTORE_PREPARATION.set(CompletableFuture.runAsync(() -> prepareKeystore(appHomeDir)));
+    }
+
+    static void awaitKeystorePrepared() {
+        KEYSTORE_PREPARATION.get().join();
     }
 
     static void prepareKeystore(File appHomeDir) {

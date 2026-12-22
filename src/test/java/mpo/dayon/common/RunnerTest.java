@@ -254,6 +254,20 @@ class RunnerTest {
     }
 
     @Test
+    void prepareKeystoreAsyncCompletesAndCanBeAwaited(@TempDir Path tempDir) throws IOException {
+        // given
+        final Path keystore = tempDir.resolve("keystore.jks");
+        Files.writeString(keystore, "existing");
+
+        // when
+        prepareKeystoreAsync(tempDir.toFile());
+
+        // then
+        assertDoesNotThrow(Runner::awaitKeystorePrepared);
+        assertEquals("existing", Files.readString(keystore));
+    }
+
+    @Test
     void parsePresetFileContentReturnsAnEmptyMapWithoutConnectionSettings(@TempDir Path tempDir) throws IOException {
         // given
         final Path commentsOnly = tempDir.resolve("comments.yaml");
