@@ -1,6 +1,7 @@
 package mpo.dayon.assistant.network;
 
 import com.dosse.upnp.UPnP;
+import mpo.dayon.common.Runner;
 import mpo.dayon.common.capture.CaptureEngineConfiguration;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.common.concurrent.RunnableEx;
@@ -229,6 +230,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
 
     private void prepareConnection(boolean compatibilityMode)
             throws NoSuchAlgorithmException, IOException, KeyManagementException, CertificateEncodingException {
+        Runner.awaitKeystorePrepared();
         fireOnStarting(configuration.getPort(), isOwnPortAccessible.get());
 
         if (Boolean.FALSE.equals(isOwnPortAccessible.get())) {

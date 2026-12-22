@@ -4,6 +4,7 @@ import com.dosse.upnp.UPnP;
 import mpo.dayon.assisted.control.NetworkControlMessageHandler;
 import mpo.dayon.assisted.mouse.MouseEngineListener;
 import mpo.dayon.assisted.utils.ScreenUtilities;
+import mpo.dayon.common.Runner;
 import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.common.compressor.CompressorEngineListener;
@@ -189,6 +190,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     }
 
     private void startSession() throws IOException, NoSuchAlgorithmException, KeyManagementException, CertificateEncodingException {
+        Runner.awaitKeystorePrepared();
         Log.debug(token.toString());
         sslSocketFactory = CustomTrustManager.initSslContext(false).getSocketFactory();
         if (isRevertedConnection) {
