@@ -201,7 +201,7 @@ public class NetworkAssistedEngine extends NetworkEngine
             checkAndUpdateRVS(token.getLocalPort(), false, null);
             fireOnAccepting(token.getLocalPort());
             startServer(token.getLocalPort(), RECONNECT_WINDOW_MS);
-            if (connection != null && !isRevertedPeer(revertedPeerFingerprint, connection)) {
+            if (!isRevertedPeer(revertedPeerFingerprint, connection)) {
                 throw new IOException("Rejected the reconnect of an unknown assistant");
             }
             completeConnection();
@@ -303,7 +303,11 @@ public class NetworkAssistedEngine extends NetworkEngine
         if (Boolean.TRUE.equals(isOwnPortAccessible.get()) && !isCancelled()) {
             Log.info("Reverting the connection initialization");
             fireOnAccepting(localPort);
-            startServer(localPort, 0);
+            try {
+                startServer(localPort, 0);
+            } catch (IOException e) {
+                return false;
+            }
             Log.debug("Connected");
             isRevertedConnection = true;
             return false;
@@ -597,7 +601,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     }
 
     // timeoutMs 0 waits forever
-    private void startServer(int port, int timeoutMs) throws NoSuchAlgorithmException, KeyManagementException {
+    private void startServer(int port, int timeoutMs) throws IOException, NoSuchAlgorithmException, KeyManagementException {
         try {
             SSLServerSocketFactory serverSocketFactory = CustomTrustManager.initSslContext(false).getServerSocketFactory();
             Log.info(format("Dayon! server [port:%d]", port));
@@ -612,7 +616,9 @@ public class NetworkAssistedEngine extends NetworkEngine
         } catch (IOException e) {
             Log.error("Error accepting incoming connection", e);
             closeConnections();
-            return;
+            connection = null;
+            fileConnection = null;
+            throw e;
         }
 
         try {
@@ -622,6 +628,9 @@ public class NetworkAssistedEngine extends NetworkEngine
         } catch (IOException e) {
             Log.error("Error establishing file connection", e);
             closeConnections();
+            connection = null;
+            fileConnection = null;
+            throw e;
         }
     }
 
