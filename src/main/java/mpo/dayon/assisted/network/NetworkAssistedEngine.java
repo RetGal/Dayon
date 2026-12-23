@@ -200,7 +200,7 @@ public class NetworkAssistedEngine extends NetworkEngine
             checkAndUpdateRVS(token.getLocalPort(), false, null);
             fireOnAccepting(token.getLocalPort());
             startServer(token.getLocalPort(), RECONNECT_WINDOW_MS);
-            if (connection != null && !isRevertedPeer(connection)) {
+            if (connection != null && !isRevertedPeer(revertedPeerFingerprint, connection)) {
                 throw new IOException("Rejected the reconnect of an unknown assistant");
             }
             completeConnection();
@@ -590,9 +590,9 @@ public class NetworkAssistedEngine extends NetworkEngine
         return false;
     }
 
-    private boolean isRevertedPeer(SessionTransport candidate) {
+    static boolean isRevertedPeer(byte[] expected, SessionTransport candidate) {
         final byte[] fingerprint = candidate.getPeerCertificateFingerprint();
-        return revertedPeerFingerprint != null && fingerprint != null && MessageDigest.isEqual(revertedPeerFingerprint, fingerprint);
+        return expected != null && fingerprint != null && MessageDigest.isEqual(expected, fingerprint);
     }
 
     // timeoutMs 0 waits forever

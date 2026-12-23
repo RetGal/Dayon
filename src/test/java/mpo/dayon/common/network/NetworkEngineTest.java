@@ -26,6 +26,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -108,6 +109,28 @@ class NetworkEngineTest {
 
         // when, then
         assertDoesNotThrow(() -> TcpSessionTransport.of(socket));
+    }
+
+    @Test
+    void aTcpTransportAppliesTheReadTimeoutToItsSocket() throws IOException {
+        // given
+        final SSLSocket socket = mock(SSLSocket.class);
+        final SessionTransport transport = TcpSessionTransport.of(socket);
+
+        // when
+        transport.setReadTimeout(20_000);
+
+        // then - a silent peer then ends the blocking read
+        verify(socket).setSoTimeout(20_000);
+    }
+
+    @Test
+    void aTransportWithoutItsOwnReadTimeoutIgnoresIt() {
+        // given - ICE detects a silent peer itself
+        final SessionTransport transport = mock(SessionTransport.class, CALLS_REAL_METHODS);
+
+        // when, then
+        assertDoesNotThrow(() -> transport.setReadTimeout(20_000));
     }
 
     @Test

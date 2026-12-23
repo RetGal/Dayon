@@ -207,18 +207,27 @@ public class NetworkSender {
      * Assisted 2 assistant.
      */
     public void sendGoodbye() {
-        send(false, new NetworkGoodbyeMessage());
+        sendWithoutPermit(new NetworkGoodbyeMessage());
     }
 
     /**
      * Assisted 2 assistant.
      */
     public void ping() {
-        send(false, new NetworkPingMessage());
+        sendWithoutPermit(new NetworkPingMessage());
     }
 
     public void heartbeat() {
-        send(false, new NetworkHeartbeatMessage());
+        sendWithoutPermit(new NetworkHeartbeatMessage());
+    }
+
+    // bypasses the queue limit, so it must not release a permit
+    private void sendWithoutPermit(NetworkMessage message) {
+        try {
+            executor.execute(new MyExecutable(executor, null, out, message));
+        } catch (RejectedExecutionException ex) {
+            // sender cancelled
+        }
     }
 
     private void send(boolean acquireSemaphore, NetworkMessage message) {
