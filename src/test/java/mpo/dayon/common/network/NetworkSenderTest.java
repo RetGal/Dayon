@@ -286,12 +286,10 @@ class NetworkSenderTest {
 
         // when
         sender.cancel();
-        Thread.sleep(50);
         clearInvocations(outMock);
 
         // then
-        Thread.sleep(100);
-        verify(outMock, never()).writeByte(NetworkMessageType.HEARTBEAT.ordinal());
+        verify(outMock, after(100).never()).writeByte(NetworkMessageType.HEARTBEAT.ordinal());
     }
 
     @Test
