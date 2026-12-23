@@ -196,6 +196,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         Log.debug(token.toString());
         sslSocketFactory = CustomTrustManager.initSslContext(false).getSocketFactory();
         if (isRevertedConnection) {
+            fireOnConnecting(configuration);
             // the assistant reconnects to the address and port it gets from the RVS
             checkAndUpdateRVS(token.getLocalPort(), false, null);
             fireOnAccepting(token.getLocalPort());
@@ -596,13 +597,13 @@ public class NetworkAssistedEngine extends NetworkEngine
     }
 
     // timeoutMs 0 waits forever
-    private void startServer(int port, int reconnectionWindowMs) throws NoSuchAlgorithmException, KeyManagementException {
+    private void startServer(int port, int timeoutMs) throws NoSuchAlgorithmException, KeyManagementException {
         try {
             SSLServerSocketFactory serverSocketFactory = CustomTrustManager.initSslContext(false).getServerSocketFactory();
             Log.info(format("Dayon! server [port:%d]", port));
             server = (SSLServerSocket) serverSocketFactory.createServerSocket(port);
             server.setNeedClientAuth(true);
-            server.setSoTimeout(reconnectionWindowMs);
+            server.setSoTimeout(timeoutMs);
 
             Log.info("Waiting for the assistant to connect...");
             connection = TcpSessionTransport.of((SSLSocket) server.accept());
