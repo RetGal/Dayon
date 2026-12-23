@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -133,7 +132,7 @@ public interface Runner {
                     Files.deleteIfExists(tmpKeystore);
                     return;
                 }
-                Files.move(tmpKeystore, keystore, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(tmpKeystore, keystore);
                 Files.setPosixFilePermissions(keystore, Set.of(OWNER_READ));
             } catch (IOException e) {
                 Log.error(format("Failed to create keystore [%s]", keystore), e);
