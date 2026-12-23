@@ -35,6 +35,7 @@ import java.io.*;
 import java.net.*;
 import java.net.http.HttpResponse;
 import java.security.KeyManagementException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.cert.CertificateEncodingException;
@@ -55,7 +56,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     private static final int SESSION_QUEUE_SIZE = 1;
     private static final int RECEIVER_STARTUP_DELAY_MS = 100;
     private static final long RECONNECT_DELAY_MS = 1500L;
-    private static final long RECONNECT_WINDOW_MS = 60_000L;
+    private static final int RECONNECT_WINDOW_MS = 60_000;
     private static final int RANDOM_PORT_START = 1026;
     private static final int RANDOM_PORT_RANGE = 8976;
     private static final int LEGACY_ICE_CONNECT_TIMEOUT_MS = 3000;
@@ -84,6 +85,7 @@ public class NetworkAssistedEngine extends NetworkEngine
     private int connectionTimeout;
     private boolean iceConnected;
     private boolean isRevertedConnection;
+    private byte[] revertedPeerFingerprint;
 
     public NetworkAssistedEngine(NetworkCaptureConfigurationMessageHandler captureConfigurationHandler,
                                  NetworkCompressorConfigurationMessageHandler compressorConfigurationHandler,
@@ -194,9 +196,13 @@ public class NetworkAssistedEngine extends NetworkEngine
         Log.debug(token.toString());
         sslSocketFactory = CustomTrustManager.initSslContext(false).getSocketFactory();
         if (isRevertedConnection) {
-            // the assistant reconnects to the port it knows from the RVS
+            // the assistant reconnects to the address and port it gets from the RVS
+            checkAndUpdateRVS(token.getLocalPort(), false, null);
             fireOnAccepting(token.getLocalPort());
-            startServer(token.getLocalPort());
+            startServer(token.getLocalPort(), RECONNECT_WINDOW_MS);
+            if (connection != null && !isRevertedPeer(connection)) {
+                throw new IOException("Rejected the reconnect of an unknown assistant");
+            }
             completeConnection();
             return;
         }
@@ -296,7 +302,7 @@ public class NetworkAssistedEngine extends NetworkEngine
         if (Boolean.TRUE.equals(isOwnPortAccessible.get()) && !isCancelled()) {
             Log.info("Reverting the connection initialization");
             fireOnAccepting(localPort);
-            startServer(localPort);
+            startServer(localPort, 0);
             Log.debug("Connected");
             isRevertedConnection = true;
             return false;
@@ -352,6 +358,9 @@ public class NetworkAssistedEngine extends NetworkEngine
         initSender(SESSION_QUEUE_SIZE);
         sender.sendHello(osId);
         rememberMainPeerIdentity();
+        if (isRevertedConnection) {
+            revertedPeerFingerprint = connection.getPeerCertificateFingerprint();
+        }
 
         // only if we initiated the connection, we also need to establish a file connection
         if (!isRevertedConnection) {
@@ -581,12 +590,19 @@ public class NetworkAssistedEngine extends NetworkEngine
         return false;
     }
 
-    private void startServer(int port) throws NoSuchAlgorithmException, KeyManagementException {
+    private boolean isRevertedPeer(SessionTransport candidate) {
+        final byte[] fingerprint = candidate.getPeerCertificateFingerprint();
+        return revertedPeerFingerprint != null && fingerprint != null && MessageDigest.isEqual(revertedPeerFingerprint, fingerprint);
+    }
+
+    // timeoutMs 0 waits forever
+    private void startServer(int port, int reconnectionWindowMs) throws NoSuchAlgorithmException, KeyManagementException {
         try {
             SSLServerSocketFactory serverSocketFactory = CustomTrustManager.initSslContext(false).getServerSocketFactory();
             Log.info(format("Dayon! server [port:%d]", port));
             server = (SSLServerSocket) serverSocketFactory.createServerSocket(port);
             server.setNeedClientAuth(true);
+            server.setSoTimeout(reconnectionWindowMs);
 
             Log.info("Waiting for the assistant to connect...");
             connection = TcpSessionTransport.of((SSLSocket) server.accept());
