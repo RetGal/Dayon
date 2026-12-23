@@ -2,6 +2,7 @@ package mpo.dayon.assisted.network;
 
 import mpo.dayon.assisted.control.NetworkControlMessageHandler;
 import mpo.dayon.common.network.Token;
+import mpo.dayon.common.network.transport.SessionTransport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class NetworkAssistedEngineTest {
 
@@ -114,6 +116,27 @@ class NetworkAssistedEngineTest {
 
         // then
         verify(controlHandler).releaseAll();
+    }
+
+    @Test
+    void aRevertedReconnectIsOnlyAcceptedFromTheSameAssistant() {
+        // given
+        final byte[] expected = {1, 2, 3};
+
+        // when, then
+        assertTrue(NetworkAssistedEngine.isRevertedPeer(expected, peerWithFingerprint(new byte[]{1, 2, 3})));
+        // anyone else could take over the session
+        assertFalse(NetworkAssistedEngine.isRevertedPeer(expected, peerWithFingerprint(new byte[]{4, 5, 6})));
+        assertFalse(NetworkAssistedEngine.isRevertedPeer(expected, peerWithFingerprint(null)));
+        // without a known assistant, nobody is accepted
+        assertFalse(NetworkAssistedEngine.isRevertedPeer(null, peerWithFingerprint(new byte[]{1, 2, 3})));
+        assertFalse(NetworkAssistedEngine.isRevertedPeer(null, peerWithFingerprint(null)));
+    }
+
+    private static SessionTransport peerWithFingerprint(byte[] fingerprint) {
+        final SessionTransport peer = mock(SessionTransport.class);
+        when(peer.getPeerCertificateFingerprint()).thenReturn(fingerprint);
+        return peer;
     }
 
     @Test

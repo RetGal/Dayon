@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.lang.Long.sum;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -258,6 +259,90 @@ class NetworkSenderTest {
         int last = capturedValues.get(capturedValues.size() - 1);
         assertEquals(width, first);
         assertEquals(height, last);
+    }
+
+    @Test
+    void sendHeartbeat() throws IOException {
+        // when
+        sender.heartbeat();
+        // then
+        verify(outMock, timeout(250)).writeByte(MAGIC_NUMBER);
+        verify(outMock, timeout(250)).writeByte(NetworkMessageType.HEARTBEAT.ordinal());
+    }
+
+    @Test
+    void startHeartbeatSendsHeartbeatsPeriodically() throws IOException {
+        // when
+        sender.startHeartbeat(10);
+        // then
+        verify(outMock, timeout(1000).atLeast(3)).writeByte(NetworkMessageType.HEARTBEAT.ordinal());
+    }
+
+    @Test
+    void cancelStopsTheHeartbeat() throws Exception {
+        // given
+        sender.startHeartbeat(10);
+        verify(outMock, timeout(1000).atLeastOnce()).writeByte(NetworkMessageType.HEARTBEAT.ordinal());
+
+        // when
+        sender.cancel();
+        Thread.sleep(50);
+        clearInvocations(outMock);
+
+        // then
+        Thread.sleep(100);
+        verify(outMock, never()).writeByte(NetworkMessageType.HEARTBEAT.ordinal());
+    }
+
+    @Test
+    void messagesWithoutPermitDoNotWidenTheSendQueue() throws Exception {
+        // given - messages bypassing the queue limit were sent before
+        sender.heartbeat();
+        sender.ping();
+        sender.sendGoodbye();
+        verify(outMock, timeout(1000).times(3)).flush();
+
+        // the sender thread gets stuck writing to a dead socket
+        final CountDownLatch writeStarted = new CountDownLatch(1);
+        final CountDownLatch releaseWrite = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            writeStarted.countDown();
+            releaseWrite.await(10, TimeUnit.SECONDS);
+            return null;
+        }).when(outMock).writeByte(anyInt());
+        sender.sendResizeScreen(1, 1);
+        assertTrue(writeStarted.await(5, TimeUnit.SECONDS));
+
+        // when - the second message takes the only permit
+        sender.sendResizeScreen(2, 2);
+        final CountDownLatch producerReturned = new CountDownLatch(1);
+        final Thread producer = new Thread(() -> {
+            sender.sendResizeScreen(3, 3);
+            producerReturned.countDown();
+        });
+        producer.start();
+
+        // then - leaked permits would let the third producer through
+        try {
+            assertFalse(producerReturned.await(200, TimeUnit.MILLISECONDS),
+                    "the queue limit must not grow with messages that took no permit");
+        } finally {
+            releaseWrite.countDown();
+            producer.join(5_000);
+        }
+    }
+
+    @Test
+    void messagesWithoutPermitAfterCancelAreDropped() {
+        // given
+        sender.cancel();
+
+        // when, then
+        assertDoesNotThrow(() -> {
+            sender.heartbeat();
+            sender.ping();
+            sender.sendGoodbye();
+        });
     }
 
     @Test
