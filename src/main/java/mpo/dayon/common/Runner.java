@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -122,12 +123,17 @@ public interface Runner {
         if (!Files.exists(keystore)) {
             Log.info(format("Creating new keystore [%s]", keystore));
             String keytool = Paths.get(format("%s%sbin%skeytool", System.getProperty("java.home"), File.separator, File.separator)).toString();
-            ProcessBuilder builder = new ProcessBuilder(keytool, "-genkeypair", "-dname", "cn=Dayon!, ou=Dayon!, o=Dayon!, c=Dayon!, l=Dayon!", "-keyalg", "RSA", "-keysize", "4096", "-alias", "genkey",  "-validity", "3210", "-keystore", keystore.toString(), "-storepass", "spasspass");
+            Path tmpKeystore = keystore.resolveSibling("keystore.jks.tmp");
+            ProcessBuilder builder = new ProcessBuilder(keytool, "-genkeypair", "-dname", "cn=Dayon!, ou=Dayon!, o=Dayon!, c=Dayon!, l=Dayon!", "-keyalg", "RSA", "-keysize", "4096", "-alias", "genkey",  "-validity", "3210", "-keystore", tmpKeystore.toString(), "-storepass", "spasspass");
             try {
+                Files.deleteIfExists(tmpKeystore);
                 int exitCode = builder.directory(appHomeDir).start().waitFor();
                 if (exitCode != 0) {
                     Log.error(format("Failed to create keystore [%s], keytool exited with code [%d]", keystore, exitCode));
+                    Files.deleteIfExists(tmpKeystore);
+                    return;
                 }
+                Files.move(tmpKeystore, keystore, StandardCopyOption.ATOMIC_MOVE);
                 Files.setPosixFilePermissions(keystore, Set.of(OWNER_READ));
             } catch (IOException e) {
                 Log.error(format("Failed to create keystore [%s]", keystore), e);

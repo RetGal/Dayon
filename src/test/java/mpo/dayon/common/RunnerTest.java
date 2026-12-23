@@ -9,9 +9,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.KeyStore;
 import java.util.*;
 
 import static mpo.dayon.common.Runner.*;
@@ -251,6 +253,26 @@ class RunnerTest {
         // when, then - must not start a new keytool process
         assertDoesNotThrow(() -> prepareKeystore(tempDir.toFile()));
         assertEquals("existing", Files.readString(keystore));
+    }
+
+    @Test
+    void prepareKeystoreReplacesTheLeftoverOfAnInterruptedRun(@TempDir Path tempDir) throws Exception {
+        // given - an earlier run died while keytool was writing
+        final Path leftover = tempDir.resolve("keystore.jks.tmp");
+        Files.writeString(leftover, "half written");
+
+        // when
+        prepareKeystore(tempDir.toFile());
+
+        // then - only the complete keystore is published
+        final Path keystore = tempDir.resolve("keystore.jks");
+        assertTrue(Files.exists(keystore));
+        assertFalse(Files.exists(leftover));
+        final KeyStore loaded = KeyStore.getInstance(KeyStore.getDefaultType());
+        try (InputStream in = Files.newInputStream(keystore)) {
+            loaded.load(in, "spasspass".toCharArray());
+        }
+        assertTrue(loaded.containsAlias("genkey"));
     }
 
     @Test
