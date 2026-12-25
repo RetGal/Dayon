@@ -27,10 +27,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.datatransfer.*;
 import java.awt.event.ActionEvent;
-import java.awt.geom.AffineTransform;
-import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
-import java.awt.image.ImagingOpException;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
@@ -44,9 +41,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
-import static java.awt.image.BufferedImage.TYPE_BYTE_GRAY;
-import static java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE;
-import static java.lang.Math.abs;
 import static java.lang.String.format;
 import static java.lang.String.valueOf;
 import static javax.swing.SwingConstants.HORIZONTAL;
@@ -775,6 +769,8 @@ public class Assistant implements ClipboardOwner {
     }
 
     private class MyDeCompressorEngineListener implements DeCompressorEngineListener {
+        private final ScaledImageCache scaledImageCache = new ScaledImageCache();
+
         /**
          * Called from within THE de-compressor engine thread => prevBuffer
          * usage (!)
@@ -796,9 +792,12 @@ public class Assistant implements ClipboardOwner {
                 // required as the canvas might have been reset if keepAspectRatio caused a resizing of the window
                 final Dimension canvasDimension = frame.getCanvas();
                 if (canvasDimension != null) {
-                    frame.onCaptureUpdated(scaleImage(image.getKey(), canvasDimension.width, canvasDimension.height));
+                    frame.onCaptureUpdated(scaledImageCache.update(capture, image.getKey(), canvasDimension.width, canvasDimension.height));
+                } else {
+                    scaledImageCache.reset();
                 }
             } else {
+                scaledImageCache.reset();
                 frame.onCaptureUpdated(image.getKey());
             }
             receivedTileCounter.add(capture.getDirtyTileCount(), cacheHits);
@@ -806,17 +805,6 @@ public class Assistant implements ClipboardOwner {
             mergedTileCounter.add(capture.getMerged());
             captureCompressionCounter.add(capture.getDirtyTileCount(), compressionRatio);
             captureRateCounter.add(1);
-        }
-
-        private BufferedImage scaleImage(BufferedImage image, int width, int height) {
-            AffineTransform scaleTransform = AffineTransform.getScaleInstance(frame.getxFactor(), frame.getyFactor());
-            try {
-                AffineTransformOp bilinearScaleOp = new AffineTransformOp(scaleTransform, AffineTransformOp.TYPE_BILINEAR);
-                return bilinearScaleOp.filter(image, new BufferedImage(abs(width), abs(height), image.getType() == 0 ? TYPE_INT_ARGB_PRE : TYPE_BYTE_GRAY));
-            } catch (ImagingOpException e) {
-                Log.error(e.getMessage());
-                return image;
-            }
         }
     }
 
