@@ -4,6 +4,7 @@ import java.awt.*;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.Adler32;
 
 import mpo.dayon.common.capture.Capture;
 import mpo.dayon.common.capture.CaptureEngineConfiguration;
@@ -34,6 +35,10 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
      * byte[] of the previous captureS.
      */
     private long[] previousCapture;
+
+    private long[] previousCaptureBands;
+
+    private final Adler32 checksum = new Adler32();
 
     private final Object reconfigurationLOCK = new Object();
 
@@ -151,14 +156,15 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
             if (dirty != null) {
                 final Capture capture = new Capture(captureId, reset.getAndSet(false), skipped, 0, captureDimension, TILE_DIMENSION, dirty);
                 fireOnCaptured(capture); // might update the capture (i.e., merging with previous not sent yet)
-                updatePreviousCapture(capture);
+                updatePreviousCapture(dirty);
             }
 
             skipped = syncOnTick(start, captureCount, captureId, tick);
             if (skipped > 0) {
-                captureCount += skipped;
+                captureCount = 0;
                 captureId += skipped;
-                tick +=10;
+                start = System.currentTimeMillis();
+                tick += 10;
                 Log.info("Increased capture tick to " + tick);
             }
         }
@@ -186,10 +192,12 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
 
     private void resetPreviousCapture() {
         Arrays.fill(previousCapture, Long.MIN_VALUE);
+        if (previousCaptureBands != null) {
+            Arrays.fill(previousCaptureBands, Long.MIN_VALUE);
+        }
     }
 
-    private void updatePreviousCapture(Capture capture) {
-        final CaptureTile[] dirtyTiles = capture.getDirtyTiles();
+    private void updatePreviousCapture(CaptureTile[] dirtyTiles) {
         final int dirtyLength = dirtyTiles.length;
         for (int idx = 0; idx < dirtyLength; idx++) {
             final CaptureTile dirtyTile = dirtyTiles[idx];
@@ -208,24 +216,40 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
             previousCapture = new long[length];
             resetPreviousCapture();
         }
-        CaptureTile[] dirty = new CaptureTile[length];
-        byte[] tileData;
-        boolean hasDirty = false;
+        if (previousCaptureBands == null || previousCaptureBands.length != y) {
+            previousCaptureBands = new long[y];
+            Arrays.fill(previousCaptureBands, Long.MIN_VALUE);
+        }
+        final int screenRowBytes = captureDimension.width * pixelSize;
+        CaptureTile[] dirtyTiles = null;
         int tileId = 0;
-        for (int ty = 0; ty < captureDimension.height; ty += TILE_DIMENSION.height) {
+        int band = 0;
+        for (int ty = 0; ty < captureDimension.height; ty += TILE_DIMENSION.height, ++band) {
             final int th = min(captureDimension.height - ty, TILE_DIMENSION.height);
+            checksum.reset();
+            checksum.update(capture, ty * screenRowBytes, th * screenRowBytes);
+            final long bandChecksum = checksum.getValue();
+            if (bandChecksum == previousCaptureBands[band]) {
+                tileId += x;
+                continue;
+            }
+            previousCaptureBands[band] = bandChecksum;
             for (int tx = 0; tx < captureDimension.width; tx += TILE_DIMENSION.width) {
                 final int tw = min(captureDimension.width - tx, TILE_DIMENSION.width);
-                tileData = createTile(capture, captureDimension.width, tw, th, tx, ty, pixelSize);
-                final long cs = CaptureTile.computeChecksum(tileData, 0, tileData.length);
+                final byte[] tileData = createTile(capture, captureDimension.width, tw, th, tx, ty, pixelSize);
+                checksum.reset();
+                checksum.update(tileData, 0, tileData.length);
+                final long cs = checksum.getValue();
                 if (cs != previousCapture[tileId]) {
-                    dirty[tileId] = new CaptureTile(tileId, cs, new Position(tx, ty), tw, th, tileData);
-                    hasDirty = true;
+                    if (dirtyTiles == null) {
+                        dirtyTiles = new CaptureTile[length];
+                    }
+                    dirtyTiles[tileId] = new CaptureTile(tileId, cs, new Position(tx, ty), tw, th, tileData);
                 }
                 ++tileId;
             }
         }
-        return hasDirty ? dirty : null;
+        return dirtyTiles;
     }
 
     /**
