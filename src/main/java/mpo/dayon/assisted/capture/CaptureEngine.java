@@ -156,9 +156,10 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
 
             skipped = syncOnTick(start, captureCount, captureId, tick);
             if (skipped > 0) {
-                captureCount += skipped;
+                captureCount = 0;
                 captureId += skipped;
-                tick +=10;
+                start = System.currentTimeMillis();
+                tick += 10;
                 Log.info("Increased capture tick to " + tick);
             }
         }
