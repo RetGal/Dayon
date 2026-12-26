@@ -2,6 +2,7 @@ package mpo.dayon.assisted.utils;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.nio.ByteBuffer;
 
 import mpo.dayon.common.capture.Gray8Bits;
@@ -22,6 +23,8 @@ public final class ScreenUtilities {
     private static Rectangle sharedScreenSize;
 
     private static byte[] gray;
+
+    private static byte[] colors;
 
     private static boolean shareAllScreens;
 
@@ -101,15 +104,25 @@ public final class ScreenUtilities {
 
     public static byte[] captureColors() {
         final int[] ints = captureRGB(sharedScreenSize);
-        ByteBuffer bb = ByteBuffer.allocate(4 * ints.length);
-        bb.asIntBuffer().put(ints);
-        return bb.array();
+        final int length = 4 * ints.length;
+        if (colors == null || colors.length != length) {
+            colors = new byte[length];
+        }
+        ByteBuffer.wrap(colors).asIntBuffer().put(ints);
+        return colors;
     }
 
     private static int[] captureRGB(Rectangle bounds) {
         BufferedImage image = ROBOT.createScreenCapture(bounds);
         final int imageHeight = min(image.getHeight(), bounds.height);
         final int imageWidth = min(image.getWidth(), bounds.width);
+        if (image.getType() == BufferedImage.TYPE_INT_RGB) {
+            // avoids getRGB's per pixel color model conversion
+            final int[] data = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+            if (data.length == imageWidth * imageHeight) {
+                return data;
+            }
+        }
         return image.getRGB(0, 0, imageWidth, imageHeight, null, 0, imageWidth);
     }
 

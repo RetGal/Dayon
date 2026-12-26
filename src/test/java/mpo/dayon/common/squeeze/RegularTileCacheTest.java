@@ -20,6 +20,10 @@ class RegularTileCacheTest {
         return new CaptureTile(1, payload, new Position(0, 0), 2, 2, new byte[]{payload});
     }
 
+    private CaptureTile tile(int checksum) {
+        return new CaptureTile(checksum, checksum, new Position(0, 0), 2, 2, new byte[]{(byte) checksum});
+    }
+
     @Test
     void addAndGet() {
         // given
@@ -90,5 +94,31 @@ class RegularTileCacheTest {
         assertEquals(0, cache.size());
         assertEquals(0, cache.getHits());
         assertSame(CaptureTile.MISSING, cache.get(cache.getCacheId(tile)));
+    }
+
+    @Test
+    void purgeRemovesLeastRecentlyUsedUnreferencedTiles() {
+        // given
+        cache = new RegularTileCache(4, 2);
+        CaptureTile first = tile(1);
+        CaptureTile second = tile(2);
+        CaptureTile third = tile(3);
+        CaptureTile fourth = tile(4);
+        cache.add(first);
+        cache.add(second);
+        cache.add(third);
+        cache.add(fourth);
+        assertSame(first, cache.get(cache.getCacheId(first)));
+        assertSame(second, cache.get(cache.getCacheId(second)));
+
+        // when
+        cache.onCaptureProcessed();
+
+        // then
+        assertEquals(2, cache.size());
+        assertSame(CaptureTile.MISSING, cache.get(cache.getCacheId(third)));
+        assertSame(CaptureTile.MISSING, cache.get(cache.getCacheId(fourth)));
+        assertSame(first, cache.get(cache.getCacheId(first)));
+        assertSame(second, cache.get(cache.getCacheId(second)));
     }
 }
