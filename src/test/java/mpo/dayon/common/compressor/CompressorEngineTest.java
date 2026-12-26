@@ -272,6 +272,60 @@ class CompressorEngineTest {
     }
 
     @Test
+    void mergesAllPendingCapturesWhenRejectionsAreNested() throws Exception {
+        // given
+        engine = new CompressorEngine();
+        final List<Capture> decompressed = new CopyOnWriteArrayList<>();
+        final CountDownLatch firstCaptureStarted = new CountDownLatch(1);
+        final CountDownLatch releaseFirstCapture = new CountDownLatch(1);
+        final CountDownLatch capturesCompleted = new CountDownLatch(2);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, compressed) -> {
+            decompressed.add(decompress(compressionMethod, compressed));
+            capturesCompleted.countDown();
+            if (captureId == 1) {
+                firstCaptureStarted.countDown();
+                try {
+                    releaseFirstCapture.await();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }
+        });
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(1);
+        engine.onCaptured(captureWithDirtyTile(1, 2));
+
+        // when
+        try {
+            assertTrue(firstCaptureStarted.await(5, TimeUnit.SECONDS));
+            engine.onCaptured(captureWithDirtyTile(2, 0));
+            engine.onCaptured(captureWithDirtyTile(3, 1));
+            engine.onCaptured(captureWithDirtyTile(4, 2));
+        } finally {
+            releaseFirstCapture.countDown();
+        }
+
+        // then
+        assertTrue(capturesCompleted.await(5, TimeUnit.SECONDS), "pending captures should be merged and compressed");
+        final Capture merged = decompressed.stream().filter(capture -> capture.getId() == 4).findFirst().orElseThrow(AssertionError::new);
+        assertEquals(3, merged.getDirtyTileCount());
+        assertEquals(2, merged.getMerged());
+        assertNotNull(merged.getDirtyTiles()[0]);
+        assertNotNull(merged.getDirtyTiles()[1]);
+        assertNotNull(merged.getDirtyTiles()[2]);
+    }
+
+    private static Capture captureWithDirtyTile(int id, int tileIndex) {
+        final byte[] data = new byte[SIZE * SIZE];
+        Arrays.fill(data, (byte) id);
+        final CaptureTile tile = new CaptureTile(tileIndex, id, new Position(tileIndex * SIZE, 0), SIZE, SIZE, data);
+        final CaptureTile[] dirty = new CaptureTile[3];
+        dirty[tileIndex] = tile;
+        return new Capture(id, false, 0, 0, new Dimension(SIZE * 3, SIZE), new Dimension(SIZE, SIZE), dirty);
+    }
+
+    @Test
     void onRawCapturedIsIgnored() {
         // given
         engine = new CompressorEngine();

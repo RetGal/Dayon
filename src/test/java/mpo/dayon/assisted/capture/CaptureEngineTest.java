@@ -69,9 +69,7 @@ class CaptureEngineTest {
 
         CaptureTile[] initialTiles = (CaptureTile[]) computeDirtyTiles.invoke(engine, (Object) pixels, 1);
         assertNotNull(initialTiles);
-        Method updatePreviousCapture = CaptureEngine.class.getDeclaredMethod("updatePreviousCapture", Capture.class);
-        updatePreviousCapture.setAccessible(true);
-        updatePreviousCapture.invoke(engine, new Capture(1, false, 0, 0, new Dimension(33, 33), new Dimension(32, 32), initialTiles));
+        updatePreviousCapture(engine, initialTiles);
         assertNull(computeDirtyTiles.invoke(engine, (Object) pixels, 1));
 
         // when
@@ -79,6 +77,7 @@ class CaptureEngineTest {
         CaptureTile[] dirtyTiles = (CaptureTile[]) computeDirtyTiles.invoke(engine, (Object) pixels, 1);
 
         // then
+        assertNotSame(initialTiles, dirtyTiles);
         assertNotNull(dirtyTiles);
         assertEquals(4, dirtyTiles.length);
         assertNull(dirtyTiles[0]);
@@ -87,6 +86,141 @@ class CaptureEngineTest {
         assertEquals(32, dirtyTiles[3].getX());
         assertEquals(32, dirtyTiles[3].getY());
         assertArrayEquals(new byte[] { 7 }, dirtyTiles[3].getCapture().getInternal());
+    }
+
+    @Test
+    void bandChecksumSkipsCleanBandsAndReturnsOnlyDirtyTilesInChangedBand() throws Exception {
+        // given
+        CaptureEngine engine = engineWithDimension(96, 64);
+        byte[] pixels = new byte[96 * 64];
+        CaptureTile[] initialTiles = computeDirtyTiles(engine, pixels, 1);
+        assertEquals(6, countDirtyTiles(initialTiles));
+        updatePreviousCapture(engine, initialTiles);
+
+        // when: change one tile in the top band
+        pixels[5 * 96 + 40] = 1;
+        CaptureTile[] topBandTiles = computeDirtyTiles(engine, pixels, 1);
+
+        // then
+        assertNotNull(topBandTiles);
+        assertEquals(1, countDirtyTiles(topBandTiles));
+        assertNotNull(topBandTiles[1]);
+        assertEquals(32, topBandTiles[1].getX());
+        assertEquals(0, topBandTiles[1].getY());
+        assertNull(topBandTiles[0]);
+        assertNull(topBandTiles[2]);
+        assertNull(topBandTiles[3]);
+        assertNull(topBandTiles[4]);
+        assertNull(topBandTiles[5]);
+        updatePreviousCapture(engine, topBandTiles);
+
+        // when: change one tile in the bottom band while the top band is clean
+        pixels[32 * 96 + 80] = 2;
+        CaptureTile[] bottomBandTiles = computeDirtyTiles(engine, pixels, 1);
+
+        // then
+        assertNotNull(bottomBandTiles);
+        assertEquals(1, countDirtyTiles(bottomBandTiles));
+        assertNotNull(bottomBandTiles[5]);
+        assertEquals(64, bottomBandTiles[5].getX());
+        assertEquals(32, bottomBandTiles[5].getY());
+        assertNull(bottomBandTiles[0]);
+        assertNull(bottomBandTiles[1]);
+        assertNull(bottomBandTiles[2]);
+        assertNull(bottomBandTiles[3]);
+        assertNull(bottomBandTiles[4]);
+    }
+
+    @Test
+    void bandChecksumDetectsBandRevertingToAnEarlierState() throws Exception {
+        // given: the initial frame has all bands dirty
+        CaptureEngine engine = engineWithDimension(64, 64);
+        byte[] pixels = new byte[64 * 64];
+        CaptureTile[] initialTiles = computeDirtyTiles(engine, pixels, 1);
+        assertEquals(4, countDirtyTiles(initialTiles));
+        updatePreviousCapture(engine, initialTiles);
+
+        // when: one tile changes in the top band only (e.g. a tooltip appears)
+        pixels[0] = 1;
+        CaptureTile[] topBandTiles = computeDirtyTiles(engine, pixels, 1);
+
+        // then
+        assertNotNull(topBandTiles);
+        assertEquals(1, countDirtyTiles(topBandTiles));
+        assertNotNull(topBandTiles[0]);
+        assertNull(topBandTiles[1]);
+        assertNull(topBandTiles[2]);
+        assertNull(topBandTiles[3]);
+        updatePreviousCapture(engine, topBandTiles);
+
+        // when: the top band reverts to its initial content (e.g. a tooltip disappears)
+        pixels[0] = 0;
+        CaptureTile[] revertedTiles = computeDirtyTiles(engine, pixels, 1);
+
+        // then: the reverted tile must be sent, not matched against the stale initial band checksum
+        assertNotNull(revertedTiles);
+        assertEquals(1, countDirtyTiles(revertedTiles));
+        assertNotNull(revertedTiles[0]);
+        assertNull(revertedTiles[1]);
+        assertNull(revertedTiles[2]);
+        assertNull(revertedTiles[3]);
+        updatePreviousCapture(engine, revertedTiles);
+
+        // when: the next frame is unchanged
+        // then: band checksums skip all bands and no dirty capture is returned
+        assertNull(computeDirtyTiles(engine, pixels, 1));
+    }
+
+    @Test
+    void bandChecksumUsesPixelSizeForColorCaptures() throws Exception {
+        // given
+        CaptureEngine engine = engineWithDimension(64, 64);
+        byte[] pixels = new byte[64 * 64 * 4];
+        CaptureTile[] initialTiles = computeDirtyTiles(engine, pixels, 4);
+        assertEquals(4, countDirtyTiles(initialTiles));
+        updatePreviousCapture(engine, initialTiles);
+
+        // when: change the blue byte of one pixel in the bottom-right tile
+        pixels[((32 + 7) * 64 + (32 + 3)) * 4 + 2] = (byte) 0xff;
+        CaptureTile[] dirtyTiles = computeDirtyTiles(engine, pixels, 4);
+
+        // then
+        assertNotNull(dirtyTiles);
+        assertEquals(1, countDirtyTiles(dirtyTiles));
+        assertNotNull(dirtyTiles[3]);
+        assertEquals(32, dirtyTiles[3].getWidth());
+        assertEquals(32, dirtyTiles[3].getHeight());
+        assertEquals(32 * 32 * 4, dirtyTiles[3].getCapture().size());
+        assertNull(dirtyTiles[0]);
+        assertNull(dirtyTiles[1]);
+        assertNull(dirtyTiles[2]);
+    }
+
+    @Test
+    void bandChecksumHandlesPartialLastBand() throws Exception {
+        // given
+        CaptureEngine engine = engineWithDimension(64, 40);
+        byte[] pixels = new byte[64 * 40];
+        CaptureTile[] initialTiles = computeDirtyTiles(engine, pixels, 1);
+        assertEquals(4, countDirtyTiles(initialTiles));
+        updatePreviousCapture(engine, initialTiles);
+
+        // when: change a pixel in the last row of the partial bottom band
+        pixels[39 * 64 + 33] = 1;
+        CaptureTile[] bottomBandTiles = computeDirtyTiles(engine, pixels, 1);
+
+        // then
+        assertNotNull(bottomBandTiles);
+        assertEquals(1, countDirtyTiles(bottomBandTiles));
+        assertNotNull(bottomBandTiles[3]);
+        assertEquals(32, bottomBandTiles[3].getX());
+        assertEquals(32, bottomBandTiles[3].getY());
+        assertEquals(32, bottomBandTiles[3].getWidth());
+        assertEquals(8, bottomBandTiles[3].getHeight());
+        assertEquals(32 * 8, bottomBandTiles[3].getCapture().size());
+        assertNull(bottomBandTiles[0]);
+        assertNull(bottomBandTiles[1]);
+        assertNull(bottomBandTiles[2]);
     }
 
     @Test
@@ -178,5 +312,41 @@ class CaptureEngineTest {
         running.setAccessible(true);
         assertFalse(((AtomicBoolean) running.get(engine)).get());
         assertDoesNotThrow(engine::stop, "stopping twice must be possible");
+    }
+
+    private static CaptureEngine engineWithDimension(int width, int height) {
+        return new CaptureEngine(new CaptureFactory() {
+            @Override
+            public Dimension getDimension() {
+                return new Dimension(width, height);
+            }
+
+            @Override
+            public byte[] captureScreen(Gray8Bits quantization) {
+                return new byte[width * height];
+            }
+        });
+    }
+
+    private static CaptureTile[] computeDirtyTiles(CaptureEngine engine, byte[] pixels, int pixelSize) throws Exception {
+        Method computeDirtyTiles = CaptureEngine.class.getDeclaredMethod("computeDirtyTiles", byte[].class, int.class);
+        computeDirtyTiles.setAccessible(true);
+        return (CaptureTile[]) computeDirtyTiles.invoke(engine, (Object) pixels, pixelSize);
+    }
+
+    private static void updatePreviousCapture(CaptureEngine engine, CaptureTile[] dirtyTiles) throws Exception {
+        Method updatePreviousCapture = CaptureEngine.class.getDeclaredMethod("updatePreviousCapture", CaptureTile[].class);
+        updatePreviousCapture.setAccessible(true);
+        updatePreviousCapture.invoke(engine, (Object) dirtyTiles);
+    }
+
+    private static int countDirtyTiles(CaptureTile[] dirtyTiles) {
+        int count = 0;
+        for (CaptureTile tile : dirtyTiles) {
+            if (tile != null) {
+                ++count;
+            }
+        }
+        return count;
     }
 }
