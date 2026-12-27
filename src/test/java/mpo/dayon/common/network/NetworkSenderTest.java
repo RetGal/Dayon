@@ -311,16 +311,15 @@ class NetworkSenderTest {
         sender.sendResizeScreen(1, 1);
         assertTrue(writeStarted.await(5, TimeUnit.SECONDS));
 
-        // when - the second message takes the only permit
-        sender.sendResizeScreen(2, 2);
+        // when - the message being written holds the only permit
         final CountDownLatch producerReturned = new CountDownLatch(1);
         final Thread producer = new Thread(() -> {
-            sender.sendResizeScreen(3, 3);
+            sender.sendResizeScreen(2, 2);
             producerReturned.countDown();
         });
         producer.start();
 
-        // then - leaked permits would let the third producer through
+        // then - leaked permits would let the second producer through
         try {
             assertFalse(producerReturned.await(200, TimeUnit.MILLISECONDS),
                     "the queue limit must not grow with messages that took no permit");
@@ -357,15 +356,14 @@ class NetworkSenderTest {
             return null;
         }).when(outMock).writeByte(anyInt());
 
-        // the first message keeps the sender thread busy and the second one
-        // consumes the only permit, so the third producer blocks on acquire()
+        // the first message keeps the sender thread busy and holds the only
+        // permit until written, so the second producer blocks on acquire()
         sender.sendResizeScreen(1, 1);
         assertTrue(firstWriteStarted.await(5, TimeUnit.SECONDS));
-        sender.sendResizeScreen(2, 2);
 
         final CountDownLatch producerReturned = new CountDownLatch(1);
         final Thread producer = new Thread(() -> {
-            sender.sendResizeScreen(3, 3);
+            sender.sendResizeScreen(2, 2);
             producerReturned.countDown();
         });
         producer.start();
@@ -380,6 +378,42 @@ class NetworkSenderTest {
             assertTrue(producerReturned.await(5, TimeUnit.SECONDS), "cancel must wake up blocked producers");
         } finally {
             releaseFirstWrite.countDown();
+            producer.join(5_000);
+        }
+    }
+
+    @Test
+    void permitIsHeldUntilTheMessageIsWritten() throws Exception {
+        // given - the sender thread is busy writing a large capture over a slow link
+        final CountDownLatch writeStarted = new CountDownLatch(1);
+        final CountDownLatch finishWrite = new CountDownLatch(1);
+        final AtomicBoolean firstWrite = new AtomicBoolean();
+        doAnswer(invocation -> {
+            if (firstWrite.compareAndSet(false, true)) {
+                writeStarted.countDown();
+                finishWrite.await(10, TimeUnit.SECONDS);
+            }
+            return null;
+        }).when(outMock).writeByte(anyInt());
+        sender.sendResizeScreen(1, 1);
+        assertTrue(writeStarted.await(5, TimeUnit.SECONDS));
+
+        // when - the next producer must not queue a stale message behind the running write
+        final CountDownLatch producerReturned = new CountDownLatch(1);
+        final Thread producer = new Thread(() -> {
+            sender.sendResizeScreen(2, 2);
+            producerReturned.countDown();
+        });
+        producer.start();
+        try {
+            assertFalse(producerReturned.await(200, TimeUnit.MILLISECONDS), "the permit must be held while writing");
+            assertFalse(sender.sendMouseLocation(new Point(1, 1)), "no mouse location may be queued while writing");
+
+            // then - the permit is free again once the write is done
+            finishWrite.countDown();
+            assertTrue(producerReturned.await(5, TimeUnit.SECONDS), "the permit must be released after writing");
+        } finally {
+            finishWrite.countDown();
             producer.join(5_000);
         }
     }
