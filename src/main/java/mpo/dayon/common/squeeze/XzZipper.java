@@ -20,7 +20,7 @@ public class XzZipper implements Zipper {
     @Override
     public MemByteBuffer zip(MemByteBuffer unCompressed) throws IOException {
 		final MemByteBuffer compressed = new MemByteBuffer();
-		try (XZOutputStream xzOutputStream = new XZOutputStream(compressed, options)) {
+		try (XZOutputStream xzOutputStream = new XZOutputStream(compressed, options, BasicArrayCache.getInstance())) {
 			unCompressed.writeTo(xzOutputStream);
 		}
 		return compressed;
@@ -29,7 +29,7 @@ public class XzZipper implements Zipper {
 	@Override
     public MemByteBuffer unzip(MemByteBuffer compressed) throws IOException {
 		try (MemByteBuffer unCompressed = new MemByteBuffer()) {
-			try (XZInputStream xzInputStream = new XZInputStream(compressed.asInputStream())) {
+			try (XZInputStream xzInputStream = new XZInputStream(compressed.asInputStream(), BasicArrayCache.getInstance())) {
 				final byte[] buffer = new byte[4096];
 				int count;
 				while ((count = xzInputStream.read(buffer)) > 0) {
