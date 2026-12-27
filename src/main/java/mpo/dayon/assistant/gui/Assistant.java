@@ -748,10 +748,13 @@ public class Assistant implements ClipboardOwner {
                 publicIp = networkEngine.resolvePublicIp();
             }
             // only show warning if started without token
-            if (TOKEN.getTokenString() == null && !networkEngine.selfTest(publicIp, networkConfiguration.getPort())) {
-                JOptionPane.showMessageDialog(frame, translate("port.error.msg1", networkConfiguration.getPort(), networkConfiguration.getPort()), translate("port.error"), JOptionPane.WARNING_MESSAGE);
-            }
+            final boolean portClosed = TOKEN.getTokenString() == null && !networkEngine.selfTest(publicIp, networkConfiguration.getPort());
             networkEngine.start(compatibilityModeActive.get(), TOKEN);
+            if (portClosed) {
+                // the warning must not keep the server from listening
+                final int port = networkConfiguration.getPort();
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(frame, translate("port.error.msg1", port, port), translate("port.error"), JOptionPane.WARNING_MESSAGE));
+            }
         }
 
         @Override
