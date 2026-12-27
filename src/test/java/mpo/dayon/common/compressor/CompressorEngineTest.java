@@ -480,13 +480,25 @@ class CompressorEngineTest {
         // when
         final Thread resetThread = new Thread(engine::reset);
         resetThread.start();
-        Thread.sleep(100);
-        releaseFirstChunk.countDown();
+        try {
+            awaitWaiting(resetThread);
+        } finally {
+            releaseFirstChunk.countDown();
+        }
         resetThread.join(5_000);
 
         // then - the old session's remaining tiles are not sent into the new one
         assertFalse(resetThread.isAlive(), "reset should complete");
-        Thread.sleep(100);
         assertEquals(Collections.singletonList(1), captureIds);
+    }
+
+    private static void awaitWaiting(Thread thread) {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (thread.getState() != Thread.State.TIMED_WAITING && thread.getState() != Thread.State.WAITING) {
+            if (System.nanoTime() >= deadline) {
+                fail("thread should wait for the in-flight chunk");
+            }
+            Thread.onSpinWait();
+        }
     }
 }
