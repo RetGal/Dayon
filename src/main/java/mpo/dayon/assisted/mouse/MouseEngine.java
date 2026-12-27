@@ -6,9 +6,12 @@ import mpo.dayon.common.log.Log;
 
 import java.awt.*;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MouseEngine {
+    private static final long TICK_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
+    private static final long IDLE_NANOS = TimeUnit.SECONDS.toNanos(59);
     private final Listeners<MouseEngineListener> listeners = new Listeners<>();
     private final Thread thread;
     private final AtomicBoolean running = new AtomicBoolean();
@@ -48,7 +51,7 @@ public class MouseEngine {
 
     @SuppressWarnings("squid:S2189")
     private void mainLoop() throws InterruptedException {
-        long start = System.currentTimeMillis();
+        long start = System.nanoTime();
         long lastMovement = start;
         int captureCount = 0;
         Point previous = new Point(-1, -1);
@@ -58,12 +61,12 @@ public class MouseEngine {
             // can happen if windows the ctrl + alt + delete screen is active
             if (pointerInfo != null) {
                 final Point current = pointerInfo.getLocation();
-                if (current.equals(previous) && System.currentTimeMillis() - lastMovement > 59000) {
+                if (current.equals(previous) && System.nanoTime() - lastMovement > IDLE_NANOS) {
                     moveMouse(current);
                 }
                 if (!current.equals(previous) && fireOnLocationUpdated(current)) {
                     previous = current;
-                    lastMovement = System.currentTimeMillis();
+                    lastMovement = System.nanoTime();
                 }
             }
             ++captureCount;
@@ -74,12 +77,12 @@ public class MouseEngine {
     private static int syncOnTick(final long start, final int captureCount) throws InterruptedException {
         int delayedCaptureCount = 0;
         while (true) {
-            final long captureMaxEnd = start + (captureCount + delayedCaptureCount) * 50L;
-            final long capturePause = captureMaxEnd - System.currentTimeMillis();
+            final long captureMaxEnd = start + (captureCount + delayedCaptureCount) * TICK_NANOS;
+            final long capturePause = captureMaxEnd - System.nanoTime();
             if (capturePause < 0) {
                 ++delayedCaptureCount;
             } else if (capturePause > 0) {
-                Thread.sleep(capturePause);
+                TimeUnit.NANOSECONDS.sleep(capturePause);
                 return delayedCaptureCount;
             }
         }
