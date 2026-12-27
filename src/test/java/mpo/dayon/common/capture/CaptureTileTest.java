@@ -187,4 +187,16 @@ class CaptureTileTest {
             assertTrue(second[idx].equals(first[idx].x, first[idx].y, first[idx].w, first[idx].h));
         }
     }
+
+    @Test
+    void uniformColorTileIsNotSingleLevel() {
+        // given - a black pixel from a TYPE_INT_RGB capture has a zero alpha byte, so all bytes are equal
+        final byte[] black = new byte[2 * 2 * 4];
+
+        // when
+        final CaptureTile tile = new CaptureTile(0, 1, new Position(0, 0), 2, 2, black);
+
+        // then - a single level would be decoded into a gray tile
+        assertEquals(-1, tile.getSingleLevel());
+    }
 }

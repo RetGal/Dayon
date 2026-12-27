@@ -78,7 +78,7 @@ public class NetworkSender {
     public void sendHello(char osId) {
         final Version version = Version.get();
         final String inputLocale = InputContext.getInstance().getLocale().toString();
-        send(true, new NetworkHelloMessage(version.getMajor(), version.getMinor(), osId, inputLocale));
+        send(new NetworkHelloMessage(version.getMajor(), version.getMinor(), osId, inputLocale));
     }
 
     /**
@@ -88,7 +88,7 @@ public class NetworkSender {
      */
     public void sendCapture(int captureId, CompressionMethod compressionMethod, CompressorEngineConfiguration compressionConfiguration,
                             MemByteBuffer compressed) {
-        send(true, new NetworkCaptureMessage(captureId, compressionMethod, compressionConfiguration, compressed));
+        send(new NetworkCaptureMessage(captureId, compressionMethod, compressionConfiguration, compressed));
     }
 
     /**
@@ -121,7 +121,7 @@ public class NetworkSender {
      * Assistant 2 assisted.
      */
     public void sendCaptureConfiguration(CaptureEngineConfiguration configuration, boolean monochromePeer) {
-        send(true, new NetworkCaptureConfigurationMessage(configuration, monochromePeer));
+        send(new NetworkCaptureConfigurationMessage(configuration, monochromePeer));
     }
 
     /**
@@ -130,7 +130,7 @@ public class NetworkSender {
      * Assistant 2 assisted.
      */
     public void sendCompressorConfiguration(CompressorEngineConfiguration configuration) {
-        send(true, new NetworkCompressorConfigurationMessage(configuration));
+        send(new NetworkCompressorConfigurationMessage(configuration));
     }
 
     /**
@@ -139,7 +139,7 @@ public class NetworkSender {
      * Assistant 2 assisted.
      */
     public void sendMouseControl(NetworkMouseControlMessage message) {
-        send(true, message);
+        send(message);
     }
 
     /**
@@ -148,7 +148,7 @@ public class NetworkSender {
      * Assistant 2 assisted.
      */
     public void sendKeyControl(NetworkKeyControlMessage message) {
-        send(true, message);
+        send(message);
     }
 
     /**
@@ -157,7 +157,7 @@ public class NetworkSender {
      * Assistant 2 assisted .
      */
     public void sendRemoteClipboardRequest() {
-        send(true, new NetworkClipboardRequestMessage());
+        send(new NetworkClipboardRequestMessage());
     }
 
     /**
@@ -166,7 +166,7 @@ public class NetworkSender {
      * Assistant 2 assisted .
      */
     public void sendScreenshotRequest() {
-        send(true, new NetworkScreenshotRequestMessage());
+        send(new NetworkScreenshotRequestMessage());
     }
 
     /**
@@ -175,7 +175,7 @@ public class NetworkSender {
      * Assistant 2 assisted or vice versa.
      */
     void sendClipboardContentText(String text, int size) {
-        send(true, new NetworkClipboardTextMessage(text, size));
+        send(new NetworkClipboardTextMessage(text, size));
     }
 
     /**
@@ -184,7 +184,7 @@ public class NetworkSender {
      * Assistant 2 assisted or vice versa.
      */
     void sendClipboardContentGraphic(TransferableImage image) {
-        send(true, new NetworkClipboardGraphicMessage(image));
+        send(new NetworkClipboardGraphicMessage(image));
     }
 
     /**
@@ -199,7 +199,7 @@ public class NetworkSender {
         if (message.isEmpty()) {
             return false;
         }
-        send(true, message);
+        send(message);
         return true;
     }
 
@@ -207,7 +207,7 @@ public class NetworkSender {
      * Assisted 2 assistant.
      */
     public void sendResizeScreen(int width, int height) {
-        send(true, new NetworkResizeScreenMessage(width, height));
+        send(new NetworkResizeScreenMessage(width, height));
     }
 
     /**
@@ -237,11 +237,9 @@ public class NetworkSender {
         }
     }
 
-    private void send(boolean acquireSemaphore, NetworkMessage message) {
+    private void send(NetworkMessage message) {
         try {
-            if (acquireSemaphore) {
-                semaphore.acquire();
-            }
+            semaphore.acquire();
             executor.execute(new MyExecutable(executor, semaphore, out, message));
         } catch (RejectedExecutionException ex) {
             semaphore.release(); // unlikely as we have an unbounded queue

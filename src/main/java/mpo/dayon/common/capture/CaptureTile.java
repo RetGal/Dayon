@@ -55,7 +55,8 @@ public class CaptureTile {
 		this.width = width;
 		this.height = height;
 		this.capture = new MemByteBuffer(capture);
-		this.singleLevel = computeSingleLevel(capture);
+		// a single level is decoded into a gray tile, a uniform color tile must stay multi-level
+		this.singleLevel = capture.length == width * height ? computeSingleLevel(capture) : -1;
 		this.fromCache = false;
 	}
 
