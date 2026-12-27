@@ -245,20 +245,29 @@ public class NetworkSender {
     }
 
     private static class MyExecutable extends Executable {
+        private final Semaphore semaphore;
         private final ObjectOutputStream out;
         private final NetworkMessage message;
 
         MyExecutable(ExecutorService executor, Semaphore semaphore, ObjectOutputStream out, NetworkMessage message) {
-            super(executor, semaphore);
+            super(executor);
+            this.semaphore = semaphore;
             this.out = out;
             this.message = message;
         }
 
+        // holds the permit until written, so no stale capture queues up behind a slow link
         @Override
         protected void execute() throws IOException {
-            NetworkMessage.marshallMagicNumber(out);
-            message.marshall(out);
-            out.flush();
+            try {
+                NetworkMessage.marshallMagicNumber(out);
+                message.marshall(out);
+                out.flush();
+            } finally {
+                if (semaphore != null) {
+                    semaphore.release();
+                }
+            }
         }
 
     }
