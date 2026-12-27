@@ -207,4 +207,63 @@ class CaptureTest {
         assertEquals(16, notReused.length);
         assertEquals(16, wrongSize.length);
     }
+
+    private static Capture multiLevelCapture() {
+        return capture(tile(0, (byte) 0, (byte) 1, (byte) 2, (byte) 3), tile(1, (byte) 1, (byte) 2, (byte) 3, (byte) 4),
+                tile(2, (byte) 2, (byte) 3, (byte) 4, (byte) 5), tile(3, (byte) 3, (byte) 4, (byte) 5, (byte) 6));
+    }
+
+    @Test
+    void splitMovesTheTilesBeyondTheByteBudget() {
+        // given - four tiles of 4 bytes each
+        final Capture capture = multiLevelCapture();
+
+        // when - the budget is reached after two tiles
+        final Capture rest = capture.splitDirtyTiles(0, 8);
+
+        // then
+        assertNotNull(rest);
+        final CaptureTile[] kept = capture.getDirtyTiles();
+        final CaptureTile[] moved = rest.getDirtyTiles();
+        assertNotNull(kept[0]);
+        assertNotNull(kept[1]);
+        assertNull(kept[2]);
+        assertNull(kept[3]);
+        assertNull(moved[0]);
+        assertNull(moved[1]);
+        assertNotNull(moved[2]);
+        assertNotNull(moved[3]);
+        assertTrue(capture.isReset(), "the first chunk keeps the reset");
+        assertFalse(rest.isReset(), "the remaining tiles must not reset the caches again");
+        assertEquals(capture.getId(), rest.getId());
+    }
+
+    @Test
+    void splitStartsAtTheGivenTileAndWrapsAround() {
+        // given
+        final Capture capture = multiLevelCapture();
+
+        // when
+        final Capture rest = capture.splitDirtyTiles(3, 8);
+
+        // then - tiles 3 and 0 fit, 1 and 2 are moved
+        assertNotNull(rest);
+        final CaptureTile[] kept = capture.getDirtyTiles();
+        assertNotNull(kept[3]);
+        assertNotNull(kept[0]);
+        assertNull(kept[1]);
+        assertNull(kept[2]);
+        assertEquals(2, rest.getDirtyTileCount());
+    }
+
+    @Test
+    void splitKeepsEverythingWithinTheBudget() {
+        // given - single-level tiles encode into two bytes and take no budget
+        final Capture capture = capture(tile(0, (byte) 1, (byte) 1, (byte) 1, (byte) 1), tile(1, (byte) 2, (byte) 2, (byte) 2, (byte) 2),
+                tile(2, (byte) 0, (byte) 1, (byte) 2, (byte) 3));
+
+        // when, then
+        assertNull(capture.splitDirtyTiles(0, 4));
+        assertEquals(3, capture.getDirtyTileCount());
+    }
 }

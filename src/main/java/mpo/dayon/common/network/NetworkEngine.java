@@ -80,6 +80,7 @@ public abstract class NetworkEngine {
     protected static final long ICE_INFO_POLL_INTERVAL_MS = 2_000L;
     protected static final long HEARTBEAT_INTERVAL_MS = 5_000L;
     protected static final int HEARTBEAT_TIMEOUT_MS = 20_000;
+    private static final int SESSION_SEND_BUFFER_SIZE = 128 * 1024;
 
     private static final String CLIPBOARD_DEBUG = "setClipboardContents %s";
     private static final String WHATSMYIP_SERVER_URL = "https://fensterkitt.ch/dayon/whatismyip.php";
@@ -173,6 +174,8 @@ public abstract class NetworkEngine {
     }
 
     protected void initSender(int queueSize) throws IOException {
+        // on slow links, captures queued in the kernel would delay the mouse messages behind them
+        connection.limitSendBuffer(SESSION_SEND_BUFFER_SIZE);
         sender = new NetworkSender(new ObjectOutputStream(new BufferedOutputStream(connection.getOutputStream())));
         sender.start(queueSize);
         sender.ping();

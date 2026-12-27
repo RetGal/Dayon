@@ -93,6 +93,15 @@ public final class TcpSessionTransport implements SessionTransport {
         return new TcpSessionTransport(socket, null, null, 0, 0, 0);
     }
 
+    @Override
+    public void limitSendBuffer(int bytes) {
+        try {
+            socket.setSendBufferSize(bytes);
+        } catch (IOException ex) {
+            Log.warn("Could not limit the send buffer of the connection", ex);
+        }
+    }
+
     private static void disableNagle(SSLSocket socket) {
         try {
             socket.setTcpNoDelay(true);

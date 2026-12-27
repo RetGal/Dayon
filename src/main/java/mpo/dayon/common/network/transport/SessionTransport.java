@@ -28,6 +28,10 @@ public interface SessionTransport extends Closeable {
     default void setReadTimeout(int timeoutMs) throws IOException {
     }
 
+    // bounds the data queued in the kernel; ICE paces by its own congestion window
+    default void limitSendBuffer(int bytes) {
+    }
+
     // peer address, or {@code null} if not yet known
     InetAddress getRemoteAddress();
 
