@@ -2,6 +2,7 @@ package mpo.dayon.common.compressor;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -14,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import mpo.dayon.assisted.capture.CaptureEngineListener;
 import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.capture.Capture;
+import mpo.dayon.common.capture.CaptureTile;
 import mpo.dayon.common.concurrent.DefaultThreadFactoryEx;
 import mpo.dayon.common.concurrent.Executable;
 import mpo.dayon.common.configuration.ReConfigurable;
@@ -28,11 +30,16 @@ import mpo.dayon.common.squeeze.TileCache;
 public class CompressorEngine implements ReConfigurable<CompressorEngineConfiguration>, CaptureEngineListener {
 	private static final long RESET_DRAIN_TIMEOUT_MS = 2_000L;
 
+	// raw tile bytes per message: on slow links the mouse location must not wait behind capture data
+	private static final int MAX_CHUNK_BYTES = 256 * 1024;
+
 	private final Listeners<CompressorEngineListener> listeners = new Listeners<>();
 
 	private ThreadPoolExecutor executor;
 
 	private TileCache cache;
+
+	private int chunkStart;
 
 	private final AtomicReference<CompressorEngineConfiguration> configuration = new AtomicReference<>();
 
@@ -221,25 +228,54 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 
 		@Override
 		protected void execute() throws IOException {
+			Capture chunk = capture;
+			while (chunk != null) {
+				final Capture rest = chunk.splitDirtyTiles(chunkStart, MAX_CHUNK_BYTES);
+				compress(chunk);
+				chunk = rest == null ? null : takeOver(rest);
+			}
+		}
+
+		// a queued capture takes over the remaining tiles, its own tiles being fresher
+		private Capture takeOver(Capture rest) {
+			chunkStart = firstTile(rest, chunkStart);
+			synchronized (resetLock) {
+				if (resetPending || executor.isShutdown()) {
+					return null;
+				}
+				for (Iterator<Runnable> pendings = executor.getQueue().iterator(); pendings.hasNext(); ) {
+					final Runnable pending = pendings.next();
+					if (pending instanceof MyExecutable) {
+						pendings.remove();
+						final Capture newer = ((MyExecutable) pending).getCapture();
+						newer.mergeDirtyTiles(new Capture[] { rest });
+						return newer;
+					}
+				}
+				return rest;
+			}
+		}
+
+		private void compress(Capture chunk) throws IOException {
 			try {
 				CompressorEngineConfiguration xconfiguration = configuration.get();
-				boolean xreconfigured = reconfigured.getAndSet(false) || capture.isReset();
+				boolean xreconfigured = reconfigured.getAndSet(false) || chunk.isReset();
 				Compressor xcompressor = compressor.get();
 				if (xreconfigured) {
 					xconfiguration = configuration.get();
 					cache = xconfiguration.useCache() ? new RegularTileCache(xconfiguration.getCacheMaxSize(), xconfiguration.getCachePurgeSize())
 								: new NullTileCache();
 				}
-				final MemByteBuffer compressed = xcompressor.compress(cache, capture);
+				final MemByteBuffer compressed = xcompressor.compress(cache, chunk);
 
 				// Possibly blocking - no problem as we'll replace (and merge) in our queue
 				// the oldest capture (if any) until we can compress it and send it to the next
 				// stage of processing.
 				if (!xreconfigured) {
-					fireOnCompressed(capture.getId(), xcompressor.getMethod(), null, compressed);
+					fireOnCompressed(chunk.getId(), xcompressor.getMethod(), null, compressed);
 				} else {
 					// we have to send the whole configuration => de-compressor synchronization (!)
-					fireOnCompressed(capture.getId(), xcompressor.getMethod(), xconfiguration, compressed);
+					fireOnCompressed(chunk.getId(), xcompressor.getMethod(), xconfiguration, compressed);
 				}
 				cache.onCaptureProcessed();
 			} catch (RuntimeException ex) {
@@ -256,6 +292,17 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 		Capture getCapture() {
 			return capture;
 		}
+	}
+
+	private static int firstTile(Capture capture, int from) {
+		final CaptureTile[] tiles = capture.getDirtyTiles();
+		for (int i = 0; i < tiles.length; i++) {
+			final int idx = (from + i) % tiles.length;
+			if (tiles[idx] != null) {
+				return idx;
+			}
+		}
+		return 0;
 	}
 
 }

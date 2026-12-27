@@ -174,7 +174,7 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
                     captureId += skipped;
                 }
                 tick += TICK_STEP;
-                Log.info("Increased capture tick to " + tick);
+                Log.debug("Increased capture tick to " + tick);
             } else {
                 sleep(pauseNanos);
                 // shrink only if this capture would have met the smaller tick including tolerance as well
@@ -182,7 +182,7 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
                     continue;
                 }
                 tick = Math.max(configuredTick, tick - TICK_STEP);
-                Log.info("Decreased capture tick to " + tick);
+                Log.debug("Decreased capture tick to " + tick);
             }
             // re-anchor the schedule on the new tick
             captureCount = 0;

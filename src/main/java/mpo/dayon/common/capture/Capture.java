@@ -137,6 +137,34 @@ public class Capture {
 	}
 
 	/**
+	 * Keeps the dirty tiles within the byte budget, counted from the given tile on and wrapping around,
+	 * and moves the others into a new capture. Single-level tiles are free as they encode into two bytes.
+	 *
+	 * @return the moved tiles, or null if all tiles fit
+	 */
+	public Capture splitDirtyTiles(int fromTile, int maxBytes) {
+		final int count = dirty.length;
+		final CaptureTile[] moved = new CaptureTile[count];
+		int bytes = 0;
+		boolean split = false;
+		for (int i = 0; i < count; i++) {
+			final int idx = (fromTile + i) % count;
+			final CaptureTile tile = dirty[idx];
+			if (tile == null) {
+				continue;
+			}
+			if (bytes < maxBytes) {
+				bytes += tile.getSingleLevel() == -1 ? tile.getCapture().size() : 0;
+			} else {
+				moved[idx] = tile;
+				dirty[idx] = null;
+				split = true;
+			}
+		}
+		return split ? new Capture(id, false, 0, 0, captureDimension, tileDimension, moved) : null;
+	}
+
+	/**
 	 * <pre>
 	 * [ this ] [+] [ older ]
 	 *    x            -       :  this.tile  =  this.tile

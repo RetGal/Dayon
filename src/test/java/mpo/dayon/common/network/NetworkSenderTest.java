@@ -407,11 +407,54 @@ class NetworkSenderTest {
         producer.start();
         try {
             assertFalse(producerReturned.await(200, TimeUnit.MILLISECONDS), "the permit must be held while writing");
-            assertFalse(sender.sendMouseLocation(new Point(1, 1)), "no mouse location may be queued while writing");
 
             // then - the permit is free again once the write is done
             finishWrite.countDown();
             assertTrue(producerReturned.await(5, TimeUnit.SECONDS), "the permit must be released after writing");
+        } finally {
+            finishWrite.countDown();
+            producer.join(5_000);
+        }
+    }
+
+    @Test
+    void mouseLocationIsNotStarvedByCaptures() throws Exception {
+        // given - a capture is being written and the next one already waits for the permit
+        final CountDownLatch writeStarted = new CountDownLatch(1);
+        final CountDownLatch finishWrite = new CountDownLatch(1);
+        final AtomicBoolean firstWrite = new AtomicBoolean();
+        doAnswer(invocation -> {
+            if (firstWrite.compareAndSet(false, true)) {
+                writeStarted.countDown();
+                finishWrite.await(10, TimeUnit.SECONDS);
+            }
+            return null;
+        }).when(outMock).writeByte(anyInt());
+        sender.sendResizeScreen(1, 1);
+        assertTrue(writeStarted.await(5, TimeUnit.SECONDS));
+        final CountDownLatch producerReturned = new CountDownLatch(1);
+        final Thread producer = new Thread(() -> {
+            sender.sendResizeScreen(2, 2);
+            producerReturned.countDown();
+        });
+        producer.start();
+        try {
+            assertFalse(producerReturned.await(200, TimeUnit.MILLISECONDS));
+
+            // when, then - the mouse location has its own permit, but only one may be pending
+            assertTrue(sender.sendMouseLocation(new Point(1, 1)), "the mouse location must not wait for the capture permit");
+            assertFalse(sender.sendMouseLocation(new Point(2, 2)), "stale mouse locations must not pile up");
+
+            // and the mouse permit is free again once its location is written
+            finishWrite.countDown();
+            boolean accepted = false;
+            for (int i = 0; i < 100 && !accepted; i++) {
+                accepted = sender.sendMouseLocation(new Point(3, 3));
+                if (!accepted) {
+                    Thread.sleep(50);
+                }
+            }
+            assertTrue(accepted, "the mouse permit must be released after writing");
         } finally {
             finishWrite.countDown();
             producer.join(5_000);

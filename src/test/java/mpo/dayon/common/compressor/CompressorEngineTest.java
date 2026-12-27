@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -334,5 +335,158 @@ class CompressorEngineTest {
 
         // when, then
         assertDoesNotThrow(() -> engine.onRawCaptured(1, new byte[] { 1, 2, 3 }));
+    }
+
+    // 64 color tiles of 4 KB fill one chunk of 256 KB, a capture has three such groups of tiles
+    private static final int GROUP = 64;
+
+    private static CaptureTile[] group(int group, int seed) {
+        final CaptureTile[] tiles = new CaptureTile[GROUP];
+        for (int idx = 0; idx < GROUP; idx++) {
+            final byte[] data = new byte[SIZE * SIZE * 4];
+            for (int i = 0; i < data.length; i++) {
+                data[i] = (byte) ((seed + idx + i) % 7);
+            }
+            tiles[idx] = new CaptureTile(group * GROUP + idx, seed, new Position(idx * SIZE, group * SIZE), SIZE, SIZE, data);
+        }
+        return tiles;
+    }
+
+    private static Capture bigCapture(int id, boolean reset, CaptureTile[]... groups) {
+        final CaptureTile[] dirty = new CaptureTile[3 * GROUP];
+        for (CaptureTile[] tiles : groups) {
+            for (CaptureTile tile : tiles) {
+                dirty[tile.getId()] = tile;
+            }
+        }
+        return new Capture(id, reset, 0, 0, new Dimension(GROUP * SIZE, 3 * SIZE), new Dimension(SIZE, SIZE), dirty);
+    }
+
+    // the group of tiles a chunk consists of
+    private static int onlyGroup(Capture capture) {
+        assertEquals(GROUP, capture.getDirtyTileCount());
+        final CaptureTile[] tiles = capture.getDirtyTiles();
+        for (int idx = 0; idx < tiles.length; idx++) {
+            if (tiles[idx] != null) {
+                final int group = idx / GROUP;
+                for (int other = group * GROUP; other < (group + 1) * GROUP; other++) {
+                    assertNotNull(tiles[other]);
+                }
+                return group;
+            }
+        }
+        throw new AssertionError("no tile");
+    }
+
+    @Test
+    void sendsALargeCaptureInChunks() throws Exception {
+        // given
+        engine = new CompressorEngine();
+        final List<Integer> captureIds = new CopyOnWriteArrayList<>();
+        final List<CompressorEngineConfiguration> configurations = new CopyOnWriteArrayList<>();
+        final List<Capture> decompressed = new CopyOnWriteArrayList<>();
+        final CountDownLatch latch = new CountDownLatch(3);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, compressed) -> {
+            captureIds.add(captureId);
+            configurations.add(compressionConfiguration);
+            decompressed.add(decompress(compressionMethod, compressed));
+            latch.countDown();
+        });
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(1);
+
+        // when
+        engine.onCaptured(bigCapture(1, true, group(0, 1), group(1, 1), group(2, 1)));
+
+        // then - one message per group, the first one resets the de-compressor
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "all chunks should be sent");
+        assertEquals(Arrays.asList(1, 1, 1), captureIds);
+        assertNotNull(configurations.get(0));
+        assertNull(configurations.get(1));
+        assertNull(configurations.get(2));
+        assertTrue(decompressed.get(0).isReset());
+        assertFalse(decompressed.get(1).isReset());
+        assertFalse(decompressed.get(2).isReset());
+        assertEquals(Arrays.asList(0, 1, 2), Arrays.asList(onlyGroup(decompressed.get(0)), onlyGroup(decompressed.get(1)), onlyGroup(decompressed.get(2))));
+    }
+
+    @Test
+    void aQueuedCaptureTakesOverTheRemainingTilesWithItsNewerTiles() throws Exception {
+        // given - the first chunk is stuck in the sender
+        engine = new CompressorEngine();
+        final List<Integer> captureIds = new CopyOnWriteArrayList<>();
+        final List<Capture> decompressed = new CopyOnWriteArrayList<>();
+        final CountDownLatch firstChunkSent = new CountDownLatch(1);
+        final CountDownLatch releaseFirstChunk = new CountDownLatch(1);
+        final CountDownLatch latch = new CountDownLatch(3);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, compressed) -> {
+            captureIds.add(captureId);
+            decompressed.add(decompress(compressionMethod, compressed));
+            latch.countDown();
+            if (firstChunkSent.getCount() > 0) {
+                firstChunkSent.countDown();
+                try {
+                    releaseFirstChunk.await();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }
+        });
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(1);
+        engine.onCaptured(bigCapture(1, false, group(0, 1), group(1, 1), group(2, 1)));
+
+        // when - the tiles of group 2 change again before the remaining tiles are sent
+        try {
+            assertTrue(firstChunkSent.await(5, TimeUnit.SECONDS));
+            engine.onCaptured(bigCapture(2, false, group(2, 2)));
+        } finally {
+            releaseFirstChunk.countDown();
+        }
+
+        // then - the remaining tiles go out with the newer capture, and group 2 only in its newer state
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "all chunks should be sent");
+        assertEquals(Arrays.asList(1, 2, 2), captureIds);
+        assertEquals(1, onlyGroup(decompressed.get(1)));
+        assertEquals(2, onlyGroup(decompressed.get(2)));
+        assertArrayEquals(group(2, 2)[0].getCapture().getInternal(), decompressed.get(2).getDirtyTiles()[2 * GROUP].getCapture().getInternal());
+    }
+
+    @Test
+    void resetDropsTheRemainingChunks() throws Exception {
+        // given - the first chunk is stuck in the sender
+        engine = new CompressorEngine();
+        final List<Integer> captureIds = new CopyOnWriteArrayList<>();
+        final CountDownLatch firstChunkSent = new CountDownLatch(1);
+        final CountDownLatch releaseFirstChunk = new CountDownLatch(1);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, compressed) -> {
+            captureIds.add(captureId);
+            if (firstChunkSent.getCount() > 0) {
+                firstChunkSent.countDown();
+                try {
+                    releaseFirstChunk.await();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }
+        });
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(1);
+        engine.onCaptured(bigCapture(1, false, group(0, 1), group(1, 1), group(2, 1)));
+        assertTrue(firstChunkSent.await(5, TimeUnit.SECONDS));
+
+        // when
+        final Thread resetThread = new Thread(engine::reset);
+        resetThread.start();
+        Thread.sleep(100);
+        releaseFirstChunk.countDown();
+        resetThread.join(5_000);
+
+        // then - the old session's remaining tiles are not sent into the new one
+        assertFalse(resetThread.isAlive(), "reset should complete");
+        Thread.sleep(100);
+        assertEquals(Collections.singletonList(1), captureIds);
     }
 }

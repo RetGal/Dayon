@@ -29,6 +29,8 @@ public class NetworkSender {
 
     private Semaphore semaphore;
 
+    private final Semaphore mousePermit = new Semaphore(1);
+
     private int queueSize;
 
     NetworkSender(ObjectOutputStream out) {
@@ -101,10 +103,15 @@ public class NetworkSender {
         // engine and its compressor
         // engine in between).
 
-        if (!semaphore.tryAcquire()) {
+        // own permit: captures hold theirs while being written and would starve the mouse
+        if (!mousePermit.tryAcquire()) {
             return false;
         }
-        send(false, new NetworkMouseLocationMessage(location.x, location.y));
+        try {
+            executor.execute(new MyExecutable(executor, mousePermit, out, new NetworkMouseLocationMessage(location.x, location.y)));
+        } catch (RejectedExecutionException ex) {
+            mousePermit.release();
+        }
         return true;
     }
 

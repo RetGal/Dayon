@@ -16,6 +16,7 @@ import org.ice4j.ice.IceProcessingState;
 import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.net.SocketException;
@@ -492,5 +493,51 @@ class NetworkEngineTest {
         assertEquals(port, server.port);
         assertEquals(username, server.username);
         assertEquals(password, server.password);
+    }
+
+    @Test
+    void limitsTheSendBufferOfTheSessionConnectionOnly() throws Exception {
+        // given
+        final TestNetworkEngine engine = new TestNetworkEngine();
+        engine.connection = mock(SessionTransport.class);
+        engine.fileConnection = mock(SessionTransport.class);
+        when(engine.connection.getOutputStream()).thenReturn(new ByteArrayOutputStream());
+        when(engine.fileConnection.getOutputStream()).thenReturn(new ByteArrayOutputStream());
+
+        // when
+        try {
+            engine.initSender(1);
+            engine.initFileSender();
+        } finally {
+            engine.closeConnections(true);
+        }
+
+        // then - file transfers keep the throughput of the default buffer
+        verify(engine.connection).limitSendBuffer(128 * 1024);
+        verify(engine.fileConnection, never()).limitSendBuffer(anyInt());
+    }
+
+    @Test
+    void tcpTransportLimitsTheSocketSendBuffer() throws Exception {
+        // given
+        final SSLSocket socket = mock(SSLSocket.class);
+        final SessionTransport transport = TcpSessionTransport.of(socket);
+
+        // when
+        transport.limitSendBuffer(4096);
+
+        // then
+        verify(socket).setSendBufferSize(4096);
+    }
+
+    @Test
+    void tcpTransportToleratesAFailingSendBufferLimit() throws Exception {
+        // given
+        final SSLSocket socket = mock(SSLSocket.class);
+        doThrow(new SocketException("unsupported")).when(socket).setSendBufferSize(anyInt());
+        final SessionTransport transport = TcpSessionTransport.of(socket);
+
+        // when, then
+        assertDoesNotThrow(() -> transport.limitSendBuffer(4096));
     }
 }
