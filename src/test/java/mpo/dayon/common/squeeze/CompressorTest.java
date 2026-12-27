@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.awt.Dimension;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Arrays;
 
@@ -271,5 +272,31 @@ class CompressorTest {
 
         // when, then
         assertThrows(IOException.class, () -> compressor.decompress(new NullTileCache(), payload));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CompressionMethod.class, names = {"ZIP", "XZ"})
+    void blackColorTileKeepsTheCaptureInColor(CompressionMethod method) throws IOException {
+        // given - a black tile (alpha byte 0, as read from a TYPE_INT_RGB raster) next to a red one
+        final byte[] black = new byte[TILE_SIZE * 4];
+        final byte[] red = new byte[TILE_SIZE * 4];
+        for (int idx = 0; idx < red.length; idx += 4) {
+            red[idx + 1] = (byte) 0xFF;
+        }
+        final CaptureTile[] dirty = new CaptureTile[4];
+        dirty[0] = new CaptureTile(0, 1, new Position(0, 0), TILE_WIDTH, TILE_HEIGHT, black);
+        dirty[1] = new CaptureTile(1, 2, new Position(TILE_WIDTH, 0), TILE_WIDTH, TILE_HEIGHT, red);
+        final Capture capture = new Capture(1, true, 0, 0, new Dimension(CAPTURE_WIDTH, CAPTURE_HEIGHT), new Dimension(TILE_WIDTH, TILE_HEIGHT), dirty);
+        final Compressor compressor = Compressor.get(method);
+
+        // when
+        final Capture decompressed = compressor.decompress(new NullTileCache(), compressor.compress(new NullTileCache(), capture));
+        final BufferedImage image = decompressed.createBufferedImage(null, 0, 0).getKey();
+
+        // then
+        assertEquals(TILE_SIZE * 4, decompressed.getDirtyTiles()[0].getCapture().size());
+        assertEquals(3, image.getColorModel().getNumComponents(), "the capture must be rendered in color");
+        assertEquals(0xFF000000, image.getRGB(0, 0));
+        assertEquals(0xFFFF0000, image.getRGB(TILE_WIDTH, 0));
     }
 }
