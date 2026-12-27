@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.IntUnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,18 +65,16 @@ class CaptureEngineTest {
             }
         });
         engine.configure(new CaptureEngineConfiguration(200, Gray8Bits.X_128, false));
-        Method computeDirtyTiles = CaptureEngine.class.getDeclaredMethod("computeDirtyTiles", byte[].class, int.class);
-        computeDirtyTiles.setAccessible(true);
         byte[] pixels = new byte[33 * 33];
 
-        CaptureTile[] initialTiles = (CaptureTile[]) computeDirtyTiles.invoke(engine, (Object) pixels, 1);
+        CaptureTile[] initialTiles = computeDirtyTiles(engine, pixels, 1);
         assertNotNull(initialTiles);
         updatePreviousCapture(engine, initialTiles);
-        assertNull(computeDirtyTiles.invoke(engine, (Object) pixels, 1));
+        assertNull(computeDirtyTiles(engine, pixels, 1));
 
         // when
         pixels[32 * 33 + 32] = 7;
-        CaptureTile[] dirtyTiles = (CaptureTile[]) computeDirtyTiles.invoke(engine, (Object) pixels, 1);
+        CaptureTile[] dirtyTiles = computeDirtyTiles(engine, pixels, 1);
 
         // then
         assertNotSame(initialTiles, dirtyTiles);
@@ -350,11 +349,7 @@ class CaptureEngineTest {
             public byte[] captureScreen(Gray8Bits quantization) {
                 starts.add(System.nanoTime());
                 latch.countDown();
-                try {
-                    Thread.sleep(captureMillis.applyAsInt(call++));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(captureMillis.applyAsInt(call++)));
                 return new byte[32 * 32];
             }
         });
@@ -383,15 +378,19 @@ class CaptureEngineTest {
     }
 
     private static CaptureTile[] computeDirtyTiles(CaptureEngine engine, byte[] pixels, int pixelSize) throws Exception {
-        Method computeDirtyTiles = CaptureEngine.class.getDeclaredMethod("computeDirtyTiles", byte[].class, int.class);
+        Object captureLoopObject = engine.new CaptureLoop();
+        CaptureEngine.CaptureLoop captureLoop = (CaptureEngine.CaptureLoop) captureLoopObject;
+        Method computeDirtyTiles = CaptureEngine.CaptureLoop.class.getDeclaredMethod("computeDirtyTiles", byte[].class, int.class);
         computeDirtyTiles.setAccessible(true);
-        return (CaptureTile[]) computeDirtyTiles.invoke(engine, (Object) pixels, pixelSize);
+        return (CaptureTile[]) computeDirtyTiles.invoke(captureLoop, (Object) pixels, pixelSize);
     }
 
     private static void updatePreviousCapture(CaptureEngine engine, CaptureTile[] dirtyTiles) throws Exception {
-        Method updatePreviousCapture = CaptureEngine.class.getDeclaredMethod("updatePreviousCapture", CaptureTile[].class);
+        Object captureLoopObject = engine.new CaptureLoop();
+        CaptureEngine.CaptureLoop captureLoop = (CaptureEngine.CaptureLoop) captureLoopObject;
+        Method updatePreviousCapture = CaptureEngine.CaptureLoop.class.getDeclaredMethod("updatePreviousCapture", CaptureTile[].class);
         updatePreviousCapture.setAccessible(true);
-        updatePreviousCapture.invoke(engine, (Object) dirtyTiles);
+        updatePreviousCapture.invoke(captureLoop, (Object) dirtyTiles);
     }
 
     private static int countDirtyTiles(CaptureTile[] dirtyTiles) {

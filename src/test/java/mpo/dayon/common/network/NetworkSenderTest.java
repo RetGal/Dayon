@@ -430,6 +430,13 @@ class NetworkSenderTest {
             }
             return null;
         }).when(outMock).writeByte(anyInt());
+        final CountDownLatch nextMessageStarted = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            if (Integer.valueOf(2).equals(invocation.getArgument(0))) {
+                nextMessageStarted.countDown();
+            }
+            return null;
+        }).when(outMock).writeInt(anyInt());
         sender.sendResizeScreen(1, 1);
         assertTrue(writeStarted.await(5, TimeUnit.SECONDS));
         final CountDownLatch producerReturned = new CountDownLatch(1);
@@ -447,14 +454,8 @@ class NetworkSenderTest {
 
             // and the mouse permit is free again once its location is written
             finishWrite.countDown();
-            boolean accepted = false;
-            for (int i = 0; i < 100 && !accepted; i++) {
-                accepted = sender.sendMouseLocation(new Point(3, 3));
-                if (!accepted) {
-                    Thread.sleep(50);
-                }
-            }
-            assertTrue(accepted, "the mouse permit must be released after writing");
+            assertTrue(nextMessageStarted.await(5, TimeUnit.SECONDS), "the queued capture should be written after the mouse location");
+            assertTrue(sender.sendMouseLocation(new Point(3, 3)), "the mouse permit must be released after writing");
         } finally {
             finishWrite.countDown();
             producer.join(5_000);
