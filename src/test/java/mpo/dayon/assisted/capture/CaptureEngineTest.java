@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntUnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -312,6 +313,59 @@ class CaptureEngineTest {
         running.setAccessible(true);
         assertFalse(((AtomicBoolean) running.get(engine)).get());
         assertDoesNotThrow(engine::stop, "stopping twice must be possible");
+    }
+
+    @Test
+    void lateCaptureIsFollowedImmediatelyInsteadOfWaitingForTheNextSlot() throws Exception {
+        // given - the first capture overruns its 200ms slot by 50ms
+        final List<Long> starts = recordCaptureStarts(200, 2, call -> call == 0 ? 250 : 0);
+
+        // then - the old scheduler idled until the next slot (150ms), now the next capture starts right away
+        final long gapMs = TimeUnit.NANOSECONDS.toMillis(starts.get(1) - starts.get(0)) - 250;
+        assertTrue(gapMs < 100, "idle gap after a late capture was " + gapMs + "ms");
+    }
+
+    @Test
+    void tickShrinksBackOnceCapturesAreFastAgain() throws Exception {
+        // given - three slow captures increase the 100ms tick to 130ms, then captures are fast again
+        final List<Long> starts = recordCaptureStarts(100, 12, call -> call < 3 ? 250 : 0);
+
+        // then - the tick has been given back, the old scheduler kept capturing every 130ms
+        final long intervalMs = TimeUnit.NANOSECONDS.toMillis(starts.get(11) - starts.get(10));
+        assertTrue(intervalMs < 120, "capture interval after recovery was " + intervalMs + "ms");
+    }
+
+    private static List<Long> recordCaptureStarts(int tick, int count, IntUnaryOperator captureMillis) throws Exception {
+        final List<Long> starts = Collections.synchronizedList(new ArrayList<>());
+        final CountDownLatch latch = new CountDownLatch(count);
+        final CaptureEngine engine = new CaptureEngine(new CaptureFactory() {
+            private int call;
+
+            @Override
+            public Dimension getDimension() {
+                return new Dimension(32, 32);
+            }
+
+            @Override
+            public byte[] captureScreen(Gray8Bits quantization) {
+                starts.add(System.nanoTime());
+                latch.countDown();
+                try {
+                    Thread.sleep(captureMillis.applyAsInt(call++));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return new byte[32 * 32];
+            }
+        });
+        engine.configure(new CaptureEngineConfiguration(tick, Gray8Bits.X_128, false));
+        engine.start();
+        try {
+            assertTrue(latch.await(10, TimeUnit.SECONDS), "captures should have been taken");
+        } finally {
+            engine.stop();
+        }
+        return new ArrayList<>(starts);
     }
 
     private static CaptureEngine engineWithDimension(int width, int height) {

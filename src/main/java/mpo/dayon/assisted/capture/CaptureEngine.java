@@ -24,6 +24,8 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
 
     private static final Dimension TILE_DIMENSION = new Dimension(32, 32);
 
+    private static final int TICK_STEP = 10;
+
     private final Dimension captureDimension;
 
     private final CaptureFactory captureFactory;
@@ -115,6 +117,7 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
         Gray8Bits quantization = null;
         boolean captureColors = false;
         int tick = -1;
+        int configuredTick = -1;
         long start = -1L;
         int captureId = 0;
         int captureCount = 0;
@@ -128,7 +131,8 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
                     quantization = configuration.getCaptureQuantization();
                     captureColors = configuration.isCaptureColors();
                     tick = configuration.getCaptureTick();
-                    start = System.currentTimeMillis();
+                    configuredTick = tick;
+                    start = System.nanoTime();
                     captureCount = 0;
                     skipped = 0;
                     resetPreviousCapture();
@@ -159,34 +163,39 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
                 updatePreviousCapture(dirty);
             }
 
-            skipped = syncOnTick(start, captureCount, captureId, tick);
-            if (skipped > 0) {
-                captureCount = 0;
-                captureId += skipped;
-                start = System.currentTimeMillis();
-                tick += 10;
+            final long pauseNanos = start + captureCount * TimeUnit.MILLISECONDS.toNanos(tick) - System.nanoTime();
+            final long pause = TimeUnit.NANOSECONDS.toMillis(pauseNanos);
+            skipped = 0;
+            if (pauseNanos < 0L) {
+                // late: capture again right away instead of idling until the next slot
+                skipped = (int) (-pause / tick);
+                if (skipped > 0) {
+                    Log.warn(format("Skipping %d capture(s) after (%s) %s", skipped, captureId, UnitUtilities.toElapsedTime(-pause)));
+                    captureId += skipped;
+                }
+                tick += TICK_STEP;
                 Log.info("Increased capture tick to " + tick);
+            } else {
+                sleep(pauseNanos);
+                // shrink only if this capture would have met the smaller tick including tolerance as well
+                if (pause < TICK_STEP+3 || tick <= configuredTick) {
+                    continue;
+                }
+                tick = Math.max(configuredTick, tick - TICK_STEP);
+                Log.info("Decreased capture tick to " + tick);
             }
+            // re-anchor the schedule on the new tick
+            captureCount = 0;
+            start = System.nanoTime();
         }
         Log.info("The capture engine has been stopped!");
     }
 
-    private static int syncOnTick(final long start, final int captureCount, final int captureId, final long tick) {
-        int delayedCaptureCount = 0;
-        while (true) {
-            final long captureMaxEnd = start + (captureCount + delayedCaptureCount) * tick;
-            final long capturePause = captureMaxEnd - System.currentTimeMillis();
-            if (capturePause < 0L) {
-                ++delayedCaptureCount;
-                Log.warn(format("Skipping capture (%s) %s", captureId + delayedCaptureCount, UnitUtilities.toElapsedTime(-capturePause)));
-            } else if (capturePause > 0L) {
-                try {
-                    TimeUnit.MILLISECONDS.sleep(capturePause);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return delayedCaptureCount;
-            }
+    private static void sleep(long nanos) {
+        try {
+            TimeUnit.NANOSECONDS.sleep(nanos);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
