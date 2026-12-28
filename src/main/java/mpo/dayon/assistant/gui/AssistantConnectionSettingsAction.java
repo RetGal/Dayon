@@ -21,7 +21,7 @@ import static mpo.dayon.common.utils.SystemUtilities.TURN_ENTRY_REGEX;
 
 class AssistantConnectionSettingsAction extends ConnectionSettingsAction {
 
-    private final NetworkAssistantEngine networkEngine;
+    private final transient NetworkAssistantEngine networkEngine;
 
     AssistantConnectionSettingsAction(NetworkAssistantEngine networkEngine, String[] tokenServerUrlsFromYaml, Consumer<String> onTokenServerChanged) {
         super(tokenServerUrlsFromYaml, onTokenServerChanged);

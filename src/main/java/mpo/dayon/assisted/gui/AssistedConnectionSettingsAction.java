@@ -15,7 +15,7 @@ import static mpo.dayon.common.utils.SystemUtilities.isValidIpAddressOrHostName;
 
 class AssistedConnectionSettingsAction extends ConnectionSettingsAction {
 
-    private final NetworkAssistedEngine networkEngine;
+    private final transient NetworkAssistedEngine networkEngine;
 
     AssistedConnectionSettingsAction(NetworkAssistedEngine networkEngine, String[] tokenServerUrlsFromYaml, Consumer<String> onTokenServerChanged) {
         super(tokenServerUrlsFromYaml, onTokenServerChanged);

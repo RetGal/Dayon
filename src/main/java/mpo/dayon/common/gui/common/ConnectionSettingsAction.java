@@ -50,7 +50,7 @@ public abstract class ConnectionSettingsAction extends AbstractAction {
 
     private final String[] tokenServerUrlsFromYaml;
 
-    private final Consumer<String> onTokenServerChanged;
+    private final transient Consumer<String> onTokenServerChanged;
 
     protected ConnectionSettingsAction(String[] tokenServerUrlsFromYaml, Consumer<String> onTokenServerChanged) {
         this.tokenServerUrlsFromYaml = tokenServerUrlsFromYaml;
