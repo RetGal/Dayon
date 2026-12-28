@@ -7,7 +7,7 @@ import mpo.dayon.assisted.utils.ScreenUtilities;
 import mpo.dayon.common.Runner;
 import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
-import mpo.dayon.common.compressor.CompressorEngineListener;
+import mpo.dayon.assisted.compressor.CompressorEngineListener;
 import mpo.dayon.common.concurrent.RunnableEx;
 import mpo.dayon.common.configuration.ReConfigurable;
 import mpo.dayon.common.error.FatalErrorHandler;

@@ -1,8 +1,9 @@
-package mpo.dayon.common.compressor;
+package mpo.dayon.assisted.compressor;
 
 import mpo.dayon.common.buffer.MemByteBuffer;
 import mpo.dayon.common.capture.Capture;
 import mpo.dayon.common.capture.CaptureTile;
+import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.common.gui.common.Position;
 import mpo.dayon.common.squeeze.CompressionMethod;
 import mpo.dayon.common.squeeze.Compressor;

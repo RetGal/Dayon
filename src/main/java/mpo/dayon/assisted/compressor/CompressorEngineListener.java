@@ -1,6 +1,7 @@
-package mpo.dayon.common.compressor;
+package mpo.dayon.assisted.compressor;
 
 import mpo.dayon.common.buffer.MemByteBuffer;
+import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.common.event.Listener;
 import mpo.dayon.common.squeeze.CompressionMethod;
 

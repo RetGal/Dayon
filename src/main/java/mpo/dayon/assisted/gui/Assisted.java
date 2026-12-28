@@ -9,7 +9,7 @@ import mpo.dayon.assisted.network.NetworkAssistedEngineConfiguration;
 import mpo.dayon.assisted.network.NetworkAssistedEngineListener;
 import mpo.dayon.assisted.utils.ScreenUtilities;
 import mpo.dayon.common.capture.CaptureEngineConfiguration;
-import mpo.dayon.common.compressor.CompressorEngine;
+import mpo.dayon.assisted.compressor.CompressorEngine;
 import mpo.dayon.common.compressor.CompressorEngineConfiguration;
 import mpo.dayon.common.error.FatalErrorHandler;
 import mpo.dayon.common.error.ErrorHandler;
