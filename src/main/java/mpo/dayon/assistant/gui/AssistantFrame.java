@@ -1,6 +1,7 @@
 package mpo.dayon.assistant.gui;
 
 import mpo.dayon.assistant.network.NetworkAssistantEngine;
+import mpo.dayon.assistant.network.NetworkAssistantEngineConfiguration;
 import mpo.dayon.common.event.Listeners;
 import mpo.dayon.common.gui.common.BaseFrame;
 import mpo.dayon.common.gui.common.FrameType;
@@ -96,7 +97,7 @@ class AssistantFrame extends BaseFrame {
         super.setPreExistAction(actions.getPreExitAction());
         super.setTokenServerUrlsFromYaml(tokenServerUrlsFromYaml);
         this.actions = actions;
-        this.actions.setNetworkConfigurationAction(createAssistantConnectionSettingsAction(networkEngine));
+        this.actions.setNetworkConfigurationAction(new AssistantConnectionSettingsAction(networkEngine, tokenServerUrlsFromYaml, this::updateTokenServerIndicator));
         this.startButton = createButton(actions.getStartAction());
         this.stopButton = createButton(actions.getStopAction(), false);
         this.tokenButton = createTokenButton(actions.getTokenAction());
@@ -131,6 +132,11 @@ class AssistantFrame extends BaseFrame {
 
     public AssistantActions getActions() {
         return actions;
+    }
+
+    @Override
+    protected String getCurrentTokenServer() {
+        return new NetworkAssistantEngineConfiguration().getTokenServerUrl();
     }
 
     private void addListeners() {

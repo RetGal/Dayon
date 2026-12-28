@@ -4,45 +4,27 @@ import java.awt.*;
 import java.awt.event.*;
 import java.awt.im.InputContext;
 import java.io.IOException;
-import java.net.ProxySelector;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.CompletableFuture;
-import java.util.regex.Matcher;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
-import com.dosse.upnp.UPnP;
-import mpo.dayon.assistant.network.NetworkAssistantEngine;
-import mpo.dayon.assistant.network.NetworkAssistantEngineConfiguration;
-import mpo.dayon.assisted.network.NetworkAssistedEngine;
-import mpo.dayon.assisted.network.NetworkAssistedEngineConfiguration;
 import mpo.dayon.common.gui.statusbar.StatusBar;
 import mpo.dayon.common.gui.toolbar.ToolBar;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.SdpUtils;
-import mpo.dayon.common.preference.Preferences;
 import mpo.dayon.common.version.Version;
 
-import static java.awt.GridBagConstraints.HORIZONTAL;
 import static java.lang.String.format;
 import static javax.swing.SwingUtilities.invokeLater;
 import static mpo.dayon.common.babylon.Babylon.translate;
-import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
 import static mpo.dayon.common.gui.common.FrameType.ASSISTANT;
 import static mpo.dayon.common.gui.common.FrameType.ASSISTED;
 import static mpo.dayon.common.gui.common.ImageNames.FINGERPRINT;
 import static mpo.dayon.common.gui.common.ImageUtilities.getOrCreateIcon;
 import static mpo.dayon.common.gui.toolbar.ToolBar.*;
 import static mpo.dayon.common.log.LogAppender.cleanup;
-import static mpo.dayon.common.network.NetworkEngine.*;
 import static mpo.dayon.common.utils.SystemUtilities.*;
 
 public abstract class BaseFrame extends JFrame {
@@ -67,13 +49,7 @@ public abstract class BaseFrame extends JFrame {
 
     private static final String CHAT_URL = "https://kmeet.infomaniak.com/%s#config.subject=%s&config.disableDeepLinking=true";
 
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder().proxy(ProxySelector.getDefault()).build();
-
-    private static final String CUSTOM = "custom";
-
     private static final JLabel FINGERPRINTS = new JLabel();
-
-    private static final Font TITLE_FONT = new Font("Sans Serif", Font.BOLD, 14);
 
     private JPanel biometricPanel;
 
@@ -253,6 +229,12 @@ public abstract class BaseFrame extends JFrame {
         this.tokenServerUrlsFromYaml = tokenServerUrlsFromYaml;
     }
 
+    protected abstract String getCurrentTokenServer();
+
+    protected void updateTokenServerIndicator(String tokenServerUrl) {
+        statusBar.setTokenserverIndicator(tokenServerUrl.isBlank() && tokenServerUrlsFromYaml.length == 0);
+    }
+
     public void resetConnectionIndicators() {
         statusBar.resetPortStateIndicator();
         statusBar.resetPeerStateIndicator();
@@ -392,367 +374,6 @@ public abstract class BaseFrame extends JFrame {
         final JButton button = new JButton(translate(labelKey));
         button.addMouseListener(new UrlMouseAdapter(url));
         return button;
-    }
-
-    protected Action createAssistedConnectionSettingsAction(NetworkAssistedEngine networkEngine) {
-        return createConnectionSettingsAction(null, networkEngine);
-    }
-
-    protected Action createAssistantConnectionSettingsAction(NetworkAssistantEngine networkEngine) {
-        return createConnectionSettingsAction(networkEngine, null);
-    }
-
-    private Action createConnectionSettingsAction(NetworkAssistantEngine networkAssistantEngine, NetworkAssistedEngine networkAssistedEngine) {
-        final Action conf = new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent ev) {
-                JFrame networkFrame = (JFrame) SwingUtilities.getRoot((Component) ev.getSource());
-                final JTextField addressTextField = new JTextField();
-                final JTextField portNumberTextField = new JTextField();
-                final JCheckBox autoConnectCheckBox = new JCheckBox();
-                final ButtonGroup tokenRadioGroup = new ButtonGroup();
-                final JTextField customTokenTextField = new JTextField();
-                final JComboBox<String> customTokenServersSelection = new JComboBox<>(tokenServerUrlsFromYaml);
-                CompletableFuture<Boolean> upnpActive = ASSISTED.equals(frameType) ? networkAssistedEngine.isUpnpEnabled() : networkAssistantEngine.isUpnpEnabled();
-
-                JPanel panel = createPanel(addressTextField, portNumberTextField, autoConnectCheckBox, tokenRadioGroup, customTokenTextField, customTokenServersSelection, upnpActive);
-                final List<JTextField> turnServerFields = ASSISTANT.equals(frameType)
-                        ? addTurnServerPanel(panel)
-                        : List.of();
-
-                final boolean ok = DialogFactory.showOkCancel(networkFrame, translate("connection.network"), panel, true,
-                        () -> validateInputFields(addressTextField, portNumberTextField, tokenRadioGroup, customTokenTextField, customTokenServersSelection, turnServerFields));
-
-                if (ok) {
-                    String newTokenServerUrl = getSelectedTokenServerUrl(tokenRadioGroup, customTokenTextField, customTokenServersSelection);
-                    statusBar.setTokenserverIndicator(newTokenServerUrl.isBlank() && tokenServerUrlsFromYaml.length == 0);
-                    applyNetworkConfiguration(addressTextField, portNumberTextField, autoConnectCheckBox, newTokenServerUrl, turnServerFields, networkAssistantEngine, networkAssistedEngine);
-                }
-            }
-        };
-        conf.putValue(Action.SHORT_DESCRIPTION, translate("connection.settings"));
-        conf.putValue(Action.SMALL_ICON, getOrCreateIcon(ImageNames.NETWORK_SETTINGS));
-        return conf;
-    }
-
-    private void applyNetworkConfiguration(JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox,
-                                         String newTokenServerUrl, List<JTextField> turnServerFields, NetworkAssistantEngine networkAssistantEngine, NetworkAssistedEngine networkAssistedEngine) {
-        if (ASSISTED.equals(frameType)) {
-            updateAssistedNetworkConfiguration(addressTextField, portNumberTextField, autoConnectCheckBox, newTokenServerUrl, networkAssistedEngine);
-        } else {
-            updateAssistantNetworkConfiguration(portNumberTextField, newTokenServerUrl, autoConnectCheckBox, turnServerFields, networkAssistantEngine);
-        }
-    }
-
-    private static String getSelectedTokenServerUrl(ButtonGroup tokenRadioGroup, JTextField customTokenTextField, JComboBox<String> customTokenServersSelection) {
-        if (customTokenServersSelection.getItemCount() > 1) {
-            return customTokenServersSelection.getSelectedItem().toString();
-        }
-        if (isCustomTokenServerSelected(tokenRadioGroup) && isValidUrl(customTokenTextField.getText().trim())) {
-            return customTokenTextField.getText();
-        }
-        return "";
-    }
-
-    private JPanel createPanel(JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox, ButtonGroup tokenRadioGroup,
-                              JTextField customTokenTextField, JComboBox<String> customTokenServersSelection, CompletableFuture<Boolean> upnpActive) {
-        final JPanel panel = new JPanel(new GridBagLayout());
-        final String currentTokenServer = getCurrentTokenServer();
-        final int gridy = ASSISTED.equals(frameType)
-                ? addAssistedConfiguration(panel, 0, addressTextField, portNumberTextField, autoConnectCheckBox)
-                : addAssistantConfiguration(panel, 0, portNumberTextField, autoConnectCheckBox, upnpActive);
-        if (customTokenServersSelection.getItemCount() > 1) {
-            addPreconfiguredTokenServerPanel(panel, gridy, customTokenServersSelection);
-        } else {
-            addTokenServerSelectionPanel(panel, gridy, tokenRadioGroup, customTokenTextField, currentTokenServer);
-        }
-        return panel;
-    }
-
-    private static void addTitle(JPanel panel, String key, int gridy) {
-        final JLabel title = new JLabel(toUpperFirst(translate(key)));
-        title.setFont(TITLE_FONT);
-        panel.add(title, createGridBagConstraints(gridy));
-    }
-
-    private String getCurrentTokenServer() {
-        if (ASSISTED.equals(frameType)) {
-            return new NetworkAssistedEngineConfiguration().getTokenServerUrl();
-        }
-        return new NetworkAssistantEngineConfiguration().getTokenServerUrl();
-    }
-
-    private static int addAssistedConfiguration(JPanel panel, int gridy, JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox) {
-        final NetworkAssistedEngineConfiguration networkConfiguration = new NetworkAssistedEngineConfiguration();
-        addTitle(panel, "assistant", gridy++);
-
-        JPanel assistantPanel = new JPanel(new GridLayout(4, 2, 10, 5));
-        assistantPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        addressTextField.setText(networkConfiguration.getServerName());
-        portNumberTextField.setText(format("%d", networkConfiguration.getServerPort()));
-        autoConnectCheckBox.setSelected(networkConfiguration.isAutoConnect());
-
-        assistantPanel.add(new JLabel(translate("connection.settings.assistantIpAddress")));
-        assistantPanel.add(addressTextField);
-        assistantPanel.add(new JLabel(translate("connection.settings.assistantPortNumber")));
-        assistantPanel.add(portNumberTextField);
-        assistantPanel.add(new JLabel(translate("connection.settings.autoConnect")));
-        assistantPanel.add(autoConnectCheckBox);
-        panel.add(assistantPanel, createGridBagConstraints(gridy++));
-        return gridy;
-    }
-
-    private static int addAssistantConfiguration(JPanel panel, int gridy, JTextField portNumberTextField, JCheckBox autoConnectCheckBox, CompletableFuture<Boolean> upnpActive) {
-        final NetworkAssistantEngineConfiguration networkConfiguration = new NetworkAssistantEngineConfiguration();
-        addTitle(panel, "host", gridy++);
-
-        JPanel upnpPanel = new JPanel(new GridLayout(1, 1, 10, 5));
-        upnpPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        JLabel upnpStatus = new JLabel(format("%s %s",
-                format(translate(format("connection.settings.upnp.%s", upnpActive.join())), UPnP.getDefaultGatewayIP()),
-                translate(format("connection.settings.portforward.%s", upnpActive.join()))));
-        upnpPanel.add(upnpStatus);
-        panel.add(upnpPanel, createGridBagConstraints(gridy++));
-
-        JPanel portPanel = new JPanel(new GridLayout(2, 2, 10, 5));
-        portPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 20, 0));
-        portNumberTextField.setText(format("%d", networkConfiguration.getPort()));
-        autoConnectCheckBox.setSelected(networkConfiguration.isAutoAccept());
-
-        JLabel portNumberLabel = new JLabel(translate("connection.settings.portNumber"));
-        portNumberLabel.setToolTipText(translate("connection.settings.portNumber.tooltip"));
-        portPanel.add(portNumberLabel);
-        portPanel.add(portNumberTextField);
-        portPanel.add(new JLabel(translate("connection.settings.autoAccept")));
-        portPanel.add(autoConnectCheckBox);
-        panel.add(portPanel, createGridBagConstraints(gridy++));
-        return gridy;
-    }
-
-    // only called when more than one preconfigured token server is available
-    private static void addPreconfiguredTokenServerPanel(JPanel panel, int gridy, JComboBox<String> customTokenServersSelection) {
-        addTitle(panel, "token.server", gridy++);
-        JPanel tokenPanel = new JPanel(new GridLayout(1, 2, 10, 5));
-        tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
-        tokenPanel.add(new JLabel(translate("token.custom.server")));
-        customTokenServersSelection.setFont(new Font("Sans Serif", Font.PLAIN, 13));
-        customTokenServersSelection.setSelectedItem(System.getProperty("dayon.tokenserver.url", ""));
-        tokenPanel.add(customTokenServersSelection);
-        panel.add(tokenPanel, createGridBagConstraints(gridy));
-    }
-
-    private static void addTokenServerSelectionPanel(JPanel panel, int gridy, ButtonGroup tokenRadioGroup,
-                                                     JTextField customTokenTextField, String currentTokenServer) {
-        addTitle(panel, "token.server", gridy++);
-
-        JPanel tokenPanel = new JPanel(new GridLayout(2, 2, 10, 5));
-        tokenPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 20, 0));
-
-        JRadioButton defaultTokenRadio = new JRadioButton(translate("token.default.server"));
-        defaultTokenRadio.setActionCommand("default");
-        JRadioButton customTokenRadio = new JRadioButton(translate("token.custom.server"));
-        customTokenRadio.setActionCommand(CUSTOM);
-        tokenRadioGroup.add(defaultTokenRadio);
-        tokenRadioGroup.add(customTokenRadio);
-
-        boolean customTextFieldEditable = !currentTokenServer.isEmpty() && !currentTokenServer.equals(DEFAULT_TOKEN_SERVER_URL);
-        if (!customTextFieldEditable) {
-            defaultTokenRadio.setSelected(true);
-            currentTokenServer = "";
-        } else {
-            customTokenRadio.setSelected(true);
-        }
-
-        JTextField defaultTokenTextField = new JTextField(DEFAULT_TOKEN_SERVER_URL);
-        defaultTokenTextField.setEditable(false);
-        defaultTokenTextField.setFocusable(false);
-        customTokenTextField.setText(currentTokenServer);
-        customTokenTextField.setEditable(customTextFieldEditable);
-
-        defaultTokenRadio.addActionListener(evt -> {
-            defaultTokenRadio.requestFocus();
-            customTokenTextField.setEditable(false);
-        });
-        customTokenRadio.addActionListener(evt -> {
-            customTokenTextField.requestFocus();
-            customTokenTextField.setEditable(true);
-        });
-
-        tokenPanel.add(defaultTokenRadio);
-        tokenPanel.add(defaultTokenTextField);
-        tokenPanel.add(customTokenRadio);
-        tokenPanel.add(customTokenTextField);
-        panel.add(tokenPanel, createGridBagConstraints(gridy));
-    }
-
-    private static List<JTextField> addTurnServerPanel(JPanel panel) {
-        addTitle(panel, "connection.settings.turn.servers", 10);
-        final String[] servers = Preferences.getPreferences()
-                .getStringPreference("assistant.network.turnServers", "")
-                .split(",", -1);
-        final JTextField firstServerField = new JTextField(servers[0].trim(), 50);
-        final JTextField secondServerField = new JTextField(servers.length > 1 ? servers[1].trim() : "", 50);
-        final List<JTextField> turnServerFields = Arrays.asList(firstServerField, secondServerField);
-
-        final JPanel turnServerPanel = new JPanel(new GridLayout(2, 1, 0, 5));
-        turnServerPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
-        turnServerFields.forEach(turnServerPanel::add);
-        panel.add(turnServerPanel, createGridBagConstraints(12));
-        return turnServerFields;
-    }
-
-    private static String getTurnServerList(List<JTextField> turnServerFields) {
-        return turnServerFields.stream()
-            .map(field -> field.getText().trim())
-            .filter(server -> !server.isEmpty())
-            .distinct()
-            .collect(java.util.stream.Collectors.joining(","));
-    }
-
-    private static String toUpperFirst(String text) {
-        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
-    }
-
-    private String validateInputFields(JTextField addressTextField, JTextField portNumberTextField, ButtonGroup tokenRadioGroup, JTextField customTokenTextField, JComboBox<String> customTokenServersSelection, List<JTextField> turnServerFields) {
-        String addressError = validateAddressText(addressTextField);
-        if (addressError != null) {
-            return addressError;
-        }
-        String portError = validatePortNumberText(portNumberTextField);
-        if (portError != null) {
-            return portError;
-        }
-        if (isCustomTokenServerSelected(tokenRadioGroup)) {
-            return validateCustomTokenServer(customTokenTextField.getText().trim());
-        }
-        if (customTokenServersSelection.getItemCount() > 1) {
-            return validateCustomTokenServer(customTokenServersSelection.getSelectedItem().toString());
-        }
-        for (JTextField turnServerTextField : turnServerFields) {
-            if (!turnServerTextField.getText().isBlank()) {
-                String turnServerError = validateTurnServerFormat(turnServerTextField);
-                if (turnServerError != null) {
-                    turnServerTextField.requestFocusInWindow();
-                    return turnServerError;
-                }
-            }
-        }
-        return null;
-    }
-
-    private String validateAddressText(JTextField addressTextField) {
-        if (!ASSISTED.equals(frameType)) {
-            return null;
-        }
-        final String ipAddress = addressTextField.getText();
-        if (ipAddress.isEmpty()) {
-            return translate("connection.settings.emptyIpAddress");
-        }
-        if (!isValidIpAddressOrHostName(ipAddress)) {
-            return translate("connection.settings.invalidIpAddress");
-        }
-        return null;
-    }
-
-    private static String validatePortNumberText(JTextField portNumberTextField) {
-        final String portNumber = portNumberTextField.getText();
-        if (portNumber.isEmpty()) {
-            return translate("connection.settings.emptyPortNumber");
-        }
-        if (!isValidPortNumber(portNumber)) {
-            return translate("connection.settings.invalidPortNumber");
-        }
-        return null;
-    }
-
-    private static String validateTurnServerFormat(JTextField turnServerTextField) {
-        final Matcher m = TURN_ENTRY_REGEX.matcher(turnServerTextField.getText());
-        if (m.matches()) {
-            return null;
-        }
-        return translate("connection.settings.turn.server.invalid");
-    }
-
-    private static boolean isCustomTokenServerSelected(ButtonGroup tokenRadioGroup) {
-        return tokenRadioGroup.getSelection() != null && CUSTOM.equals(tokenRadioGroup.getSelection().getActionCommand());
-    }
-
-    private static String validateCustomTokenServer(String tokenServer) {
-        if (isValidUrl(tokenServer) && tokenServer.endsWith("/")) {
-            final String tokenServerVersion = getTokenServerVersion(tokenServer);
-            Log.debug("Token server version: " + tokenServerVersion);
-            return validateTokenServerVersion(tokenServerVersion);
-        }
-        return translate("connection.settings.invalidTokenServer");
-    }
-
-    private static String validateTokenServerVersion(String tokenServerVersion) {
-        if (tokenServerVersion != null) {
-            String[] parts = tokenServerVersion.split("\\.");
-            if (parts.length == 3) {
-                int major = Integer.parseInt(parts[1]);
-                int minor = Integer.parseInt(parts[2]);
-                if (major < 1 || minor < 6) {
-                    return translate("connection.settings.outdatedTokenServer", tokenServerVersion);
-                }
-                return null;
-            }
-        }
-        return translate("connection.settings.invalidTokenServer");
-    }
-
-    private static void updateAssistedNetworkConfiguration(JTextField addressTextField, JTextField portNumberTextField, JCheckBox autoConnectCheckBox, String newTokenServerUrl, NetworkAssistedEngine networkEngine) {
-        final NetworkAssistedEngineConfiguration newConfig = new NetworkAssistedEngineConfiguration(
-                addressTextField.getText().trim(), Integer.parseInt(portNumberTextField.getText()), autoConnectCheckBox.isSelected(), newTokenServerUrl);
-
-        if (!newConfig.equals(new NetworkAssistedEngineConfiguration())) {
-            newConfig.persist();
-            networkEngine.reconfigure(newConfig);
-        }
-    }
-
-    private static void updateAssistantNetworkConfiguration(JTextField portNumberTextField, String newTokenServerUrl, JCheckBox autoConnectCheckBox, List<JTextField> turnServerFields, NetworkAssistantEngine networkEngine) {
-        final NetworkAssistantEngineConfiguration oldConfig = new NetworkAssistantEngineConfiguration();
-        final NetworkAssistantEngineConfiguration newConfig = new NetworkAssistantEngineConfiguration(
-                Integer.parseInt(portNumberTextField.getText()), newTokenServerUrl, autoConnectCheckBox.isSelected(), getTurnServerList(turnServerFields));
-
-        if (!newConfig.equals(oldConfig)) {
-            manageRouterPorts(oldConfig.getPort(), newConfig.getPort(), null);
-            newConfig.persist();
-            networkEngine.reconfigure(newConfig);
-        }
-    }
-
-    private static GridBagConstraints createGridBagConstraints(int gridy) {
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.fill = HORIZONTAL;
-        gc.gridx = 0;
-        gc.gridy = gridy;
-        return gc;
-    }
-
-    private static String getTokenServerVersion(String tokenServer) {
-        CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
-            try {
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(tokenServer))
-                        .header("User-Agent", USER_AGENT)
-                        .timeout(Duration.ofSeconds(5))
-                        .build();
-                HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() != 200 || !response.body().startsWith("v.")) {
-                    return null;
-                }
-                return response.body().trim();
-            } catch (IOException | InterruptedException | SecurityException ex) {
-                Log.error(format("Error checking token server %s", tokenServer), ex);
-                if (ex instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
-                return null;
-            }
-        });
-        return future.join();
     }
 
     private void addSizeAndPositionListener() {

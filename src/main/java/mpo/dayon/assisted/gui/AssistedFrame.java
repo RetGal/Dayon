@@ -1,6 +1,7 @@
 package mpo.dayon.assisted.gui;
 
 import mpo.dayon.assisted.network.NetworkAssistedEngine;
+import mpo.dayon.assisted.network.NetworkAssistedEngineConfiguration;
 import mpo.dayon.assisted.utils.ScreenUtilities;
 import mpo.dayon.common.gui.common.BaseFrame;
 import mpo.dayon.common.gui.common.FrameType;
@@ -43,7 +44,7 @@ class AssistedFrame extends BaseFrame {
         this.startAction = startAction;
         this.startButton = createButton(this.startAction);
         this.stopButton = createButton(this.stopAction, false);
-        this.connectionSettingsButton = createButton(createAssistedConnectionSettingsAction(networkEngine));
+        this.connectionSettingsButton = createButton(new AssistedConnectionSettingsAction(networkEngine, tokenServerUrlsFromYaml, this::updateTokenServerIndicator));
         this.toggleMultiScreenCaptureAction = toggleMultiScreenCaptureAction;
         setupToolBar(createToolBar(), null);
         setupStatusBar(createStatusBar());
@@ -107,6 +108,11 @@ class AssistedFrame extends BaseFrame {
         statusBar.addRamInfo();
         statusBar.add(Box.createHorizontalStrut(5));
         return statusBar;
+    }
+
+    @Override
+    protected String getCurrentTokenServer() {
+        return new NetworkAssistedEngineConfiguration().getTokenServerUrl();
     }
 
     void onReady() {
