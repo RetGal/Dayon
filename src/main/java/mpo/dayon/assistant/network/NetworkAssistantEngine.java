@@ -425,43 +425,64 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     }
 
     private void queryPeerStatus(String previousIceInfo) {
-        String tokenServerUrl = tokenServerUrl() + token.getQueryParams();
+        final String tokenServerUrl = tokenServerUrl() + token.getQueryParams();
         try {
             Log.info("Trying to obtain the assisted address");
-            final long iceDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ICE_INFO_WAIT_MS);
-            long portDeadline = 0L;
+            new PeerStatusPoll(tokenServerUrl, previousIceInfo).run();
+        } catch (IOException | InterruptedException ex) {
+            handlePeerStatusQueryError(ex);
+        }
+    }
+
+    private void handlePeerStatusQueryError(Exception ex) {
+        Log.warn("Unable to query the token server " + token.getTokenString());
+        fireOnCheckingPeerStatus(false);
+        if (ex instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private final class PeerStatusPoll {
+        private final String tokenServerUrl;
+        private final String previousIceInfo;
+        private final long iceDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ICE_INFO_WAIT_MS);
+        private long portDeadline;
+
+        private PeerStatusPoll(String tokenServerUrl, String previousIceInfo) {
+            this.tokenServerUrl = tokenServerUrl;
+            this.previousIceInfo = previousIceInfo;
+        }
+
+        private void run() throws IOException, InterruptedException {
             while (!cancelling.get()) {
                 if (needsPeerStatusRefresh(previousIceInfo)) {
                     obtainPeerAddressAndStatus(tokenServerUrl, !Boolean.TRUE.equals(isOwnPortAccessible.get()), null);
                 }
-                if (token.getPeerAddress() == null) {
-                    pause(TOKEN_POLL_INTERVAL_MS);
-                    continue;
-                }
-                if (token.getPeerPort() == 0) {
-                    // token only resolved so far; bounded wait, a direct-connecting assisted never reports more
-                    portDeadline = startDeadline(portDeadline);
-                    if (waitUntil(portDeadline)) {
-                        continue;
-                    }
+                if (!pollPeerStatus()) {
                     return;
                 }
-                final String iceInfo = getIceInfo();
-                if (iceInfo == null) {
-                    return;
-                }
-                if (isStale(previousIceInfo, iceInfo, iceDeadline)) {
-                    pause(ICE_INFO_POLL_INTERVAL_MS);
-                    continue;
-                }
-                return;
             }
-        } catch (IOException | InterruptedException ex) {
-            Log.warn("Unable to query the token server " + token.getTokenString());
-            fireOnCheckingPeerStatus(false);
-            if (ex instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
+        }
+
+        private boolean pollPeerStatus() throws InterruptedException {
+            if (token.getPeerAddress() == null) {
+                pause(TOKEN_POLL_INTERVAL_MS);
+                return true;
             }
+            if (token.getPeerPort() == 0) {
+                // token only resolved so far; bounded wait, a direct-connecting assisted never reports more
+                portDeadline = startDeadline(portDeadline);
+                return waitUntil(portDeadline);
+            }
+            final String iceInfo = getIceInfo();
+            if (iceInfo == null) {
+                return false;
+            }
+            if (isStale(previousIceInfo, iceInfo, iceDeadline)) {
+                pause(ICE_INFO_POLL_INTERVAL_MS);
+                return true;
+            }
+            return false;
         }
     }
 
