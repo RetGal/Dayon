@@ -464,6 +464,19 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             }
         }
 
+        private boolean needsPeerStatusRefresh(String previousIceInfo) {
+            // a publish or query just refreshed the peer data; give the peer time to publish a new description
+            if (System.nanoTime() < peerStatusRefreshDeadline) {
+                return false;
+            }
+            if (token.getPeerAddress() == null || token.getPeerPort() == 0) {
+                return true;
+            }
+            // a description of the previous session belongs to a dead agent: wait for a new one
+            final String iceInfo = getIceInfo();
+            return iceInfo != null && iceInfo.equals(previousIceInfo);
+        }
+
         private boolean pollPeerStatus() throws InterruptedException {
             if (token.getPeerAddress() == null) {
                 pause(TOKEN_POLL_INTERVAL_MS);
@@ -511,19 +524,6 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     private static boolean isStale(String previousIceInfo, String iceInfo, long iceDeadline) {
         // the previous description belongs to a dead agent; bounded so an unchanged valid one is still used
         return iceInfo.equals(previousIceInfo) && System.nanoTime() < iceDeadline;
-    }
-
-    private boolean needsPeerStatusRefresh(String previousIceInfo) {
-        // a publish or query just refreshed the peer data; give the peer time to publish a new description
-        if (System.nanoTime() < peerStatusRefreshDeadline) {
-            return false;
-        }
-        if (token.getPeerAddress() == null || token.getPeerPort() == 0) {
-            return true;
-        }
-        // a description of the previous session belongs to a dead agent: wait for a new one
-        final String iceInfo = getIceInfo();
-        return iceInfo != null && iceInfo.equals(previousIceInfo);
     }
 
     private void markPeerStatusRefreshed() {
