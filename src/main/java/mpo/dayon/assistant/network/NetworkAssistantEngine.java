@@ -477,7 +477,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             return iceInfo != null && iceInfo.equals(previousIceInfo);
         }
 
-        private boolean pollPeerStatus() throws InterruptedException {
+        private boolean pollPeerStatus() {
             if (token.getPeerAddress() == null) {
                 pause(TOKEN_POLL_INTERVAL_MS);
                 return true;
@@ -497,6 +497,14 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             }
             return false;
         }
+
+        private String getIceInfo() {
+            if (iceAgent == null || Boolean.TRUE.equals(token.isPeerAccessible())) {
+                return null;
+            }
+            // if token has no iceInfo the peer is a legacy assisted, which expects our TCP server
+            return token.getIceInfo();
+        }
     }
 
     private static long startDeadline(long deadline) {
@@ -511,14 +519,6 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             return true;
         }
         return false;
-    }
-
-    private String getIceInfo() {
-        if (iceAgent == null || Boolean.TRUE.equals(token.isPeerAccessible())) {
-            return null;
-        }
-        // if token has no iceInfo the peer is a legacy assisted, which expects our TCP server
-        return token.getIceInfo();
     }
 
     private static boolean isStale(String previousIceInfo, String iceInfo, long iceDeadline) {
