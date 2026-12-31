@@ -1,0 +1,38 @@
+name: Android CI (Gradle)
+
+on: [push]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: android
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+          cache: 'gradle'
+      # lint also checks that the sources shared with the desktop only use APIs available from minSdk on
+      - name: Test, lint and build with Gradle
+        run: ./gradlew --continue testDebugUnitTest lintDebug assembleDebug
+      - name: Upload the app
+        uses: actions/upload-artifact@v7
+        with:
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          if-no-files-found: error
+      - name: Upload the test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-reports
+          path: android/app/build/reports
