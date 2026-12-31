@@ -409,10 +409,15 @@ public class Assisted implements Subscriber, ClipboardOwner {
         }
         captureEngine = new CaptureEngine(new RobotCaptureFactory(captureAllScreens));
         captureEngine.configure(captureEngineConfiguration);
-        if (compressorEngine != null) {
-            captureEngine.addListener(compressorEngine);
-        }
+        linkCaptureAndCompressor();
         captureEngine.start();
+    }
+
+    private void linkCaptureAndCompressor() {
+        if (captureEngine != null && compressorEngine != null) {
+            captureEngine.addListener(compressorEngine);
+            compressorEngine.setOnCaptureMerged(captureEngine::onCaptureMerged);
+        }
     }
 
     /**
@@ -429,9 +434,7 @@ public class Assisted implements Subscriber, ClipboardOwner {
         compressorEngine.configure(compConfig);
         compressorEngine.addListener(networkEngine);
         compressorEngine.start(1);
-        if (captureEngine != null) {
-            captureEngine.addListener(compressorEngine);
-        }
+        linkCaptureAndCompressor();
     }
 
     /**

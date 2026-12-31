@@ -334,6 +334,28 @@ class CaptureEngineTest {
         assertTrue(intervalMs < 120, "capture interval after recovery was " + intervalMs + "ms");
     }
 
+    @Test
+    void tickIncreasesPerMergedCaptureAndIsCapped() {
+        assertEquals(110, CaptureEngine.increasedTick(100, 200, 1));
+        assertEquals(130, CaptureEngine.increasedTick(100, 200, 3));
+        assertEquals(1000, CaptureEngine.increasedTick(900, 200, 100));
+    }
+
+    @Test
+    void tickDecreasesProportionallyInWholeTickSteps() {
+        // 1300 excess -> 10% = 130
+        assertEquals(1370, CaptureEngine.tickAfterFastCapture(1500, 200, 100));
+        // 1350 excess -> 10% = 135, floored to the 130 step
+        assertEquals(1420, CaptureEngine.tickAfterFastCapture(1550, 200, 100));
+        // small excess still shrinks by at least one step
+        assertEquals(220, CaptureEngine.tickAfterFastCapture(230, 200, 100));
+    }
+
+    @Test
+    void tickDoesNotShrinkWithoutHeadroom() {
+        assertEquals(1500, CaptureEngine.tickAfterFastCapture(1500, 200, 20));
+    }
+
     private static List<Long> recordCaptureStarts(int tick, int count, IntUnaryOperator captureMillis) throws Exception {
         final List<Long> starts = Collections.synchronizedList(new ArrayList<>());
         final CountDownLatch latch = new CountDownLatch(count);

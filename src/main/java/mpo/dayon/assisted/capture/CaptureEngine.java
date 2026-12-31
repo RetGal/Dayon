@@ -4,6 +4,7 @@ import java.awt.*;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.Adler32;
 
 import mpo.dayon.common.capture.Capture;
@@ -25,6 +26,8 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
     private static final Dimension TILE_DIMENSION = new Dimension(32, 32);
 
     private static final int TICK_STEP = 10;
+    private static final int MIN_SHRINK_HEADROOM = 30;
+    private static final int MAX_TICK_FACTOR = 5;
 
     private final Dimension captureDimension;
 
@@ -51,6 +54,8 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
     private final Thread thread;
 
     private final AtomicBoolean running = new AtomicBoolean();
+
+    private final AtomicInteger pendingMerges = new AtomicInteger();
 
     public CaptureEngine(CaptureFactory captureFactory) {
         this.captureFactory = captureFactory;
@@ -108,6 +113,10 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
         }
     }
 
+    public void onCaptureMerged() {
+        pendingMerges.incrementAndGet();
+    }
+
     final class CaptureLoop extends RunnableEx {
         private Gray8Bits quantization;
         private boolean captureColors;
@@ -142,6 +151,7 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
                 configuredTick = tick;
                 nextCaptureNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(tick);
                 skipped = 0;
+                pendingMerges.set(0);
                 resetPreviousCapture();
                 // I'm using a flag to tag the capture as a RESET - it is then easier
                 // to handle the reset message until the assistant without having to
@@ -175,9 +185,18 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
         }
 
         private void awaitNextCapture() {
+            final int merges = pendingMerges.getAndSet(0);
+            skipped = 0;
+            if (merges > 0) {
+                // compressor could not keep up: slow down before capturing again
+                tick = increasedTick(tick, configuredTick, merges);
+                Log.debug(format("Increased capture tick to %d after %d merged capture(s)", tick, merges));
+                sleep(TimeUnit.MILLISECONDS.toNanos(tick));
+                nextCaptureNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(tick);
+                return;
+            }
             final long pauseNanos = nextCaptureNanos - System.nanoTime();
             final long pause = TimeUnit.NANOSECONDS.toMillis(pauseNanos);
-            skipped = 0;
             if (pauseNanos < 0L) {
                 // late: capture again right away instead of idling until the next slot
                 skipped = (int) (-pause / tick);
@@ -185,16 +204,17 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
                     Log.warn(format("Skipping %d capture(s) after (%s) %s", skipped, captureId, UnitUtilities.toElapsedTime(-pause)));
                     captureId += skipped;
                 }
-                tick += TICK_STEP;
+                tick = increasedTick(tick, configuredTick, 1);
                 Log.debug("Increased capture tick to " + tick);
             } else {
                 sleep(pauseNanos);
                 // shrink only if this capture would have met the smaller tick including tolerance as well
-                if (pause < TICK_STEP + 5 || tick <= configuredTick) {
+                final int newTick = tickAfterFastCapture(tick, configuredTick, pause);
+                if (newTick == tick) {
                     nextCaptureNanos += TimeUnit.MILLISECONDS.toNanos(tick);
                     return;
                 }
-                tick = Math.max(configuredTick, tick - TICK_STEP);
+                tick = newTick;
                 Log.debug("Decreased capture tick to " + tick);
             }
             // re-anchor the schedule on the new tick
@@ -263,6 +283,21 @@ public class CaptureEngine implements ReConfigurable<CaptureEngineConfiguration>
         private void fireOnRawCaptured(int id, byte[] grays) {
             listeners.getListeners().forEach(listener -> listener.onRawCaptured(id, grays));
         }
+    }
+
+    static int increasedTick(int tick, int configuredTick, int merges) {
+        final int cap = Math.max(tick, configuredTick * MAX_TICK_FACTOR);
+        return Math.min(cap, tick + TICK_STEP * merges);
+    }
+
+    static int tickAfterFastCapture(int tick, int configuredTick, long pauseMillis) {
+        // shrink only if this capture would have met the smaller tick including tolerance as well
+        if (pauseMillis < MIN_SHRINK_HEADROOM || tick <= configuredTick) {
+            return tick;
+        }
+        final int excess = tick - configuredTick;
+        final int decrease = TICK_STEP * Math.max(1, excess / (10 * TICK_STEP));
+        return Math.max(configuredTick, tick - decrease);
     }
 
     private static void sleep(long nanos) {

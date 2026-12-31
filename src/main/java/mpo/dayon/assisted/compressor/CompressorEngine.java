@@ -36,6 +36,8 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 
 	private final Listeners<CompressorEngineListener> listeners = new Listeners<>();
 
+	private volatile Runnable onCaptureMerged;
+
 	private ThreadPoolExecutor executor;
 
 	private TileCache cache;
@@ -138,6 +140,13 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 		listeners.add(listener);
 	}
 
+	/**
+	 * The listener must be fast and non-blocking: it is invoked while holding the reset lock.
+	 */
+	public void setOnCaptureMerged(Runnable onCaptureMerged) {
+		this.onCaptureMerged = onCaptureMerged;
+	}
+
 	public void start(int queueSize) {
 		// THREAD = 1
 		//
@@ -177,6 +186,8 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
                         cpendings[pos] = ((MyExecutable) pendings.get(idx)).getCapture();
                     }
                     newer.getCapture().mergeDirtyTiles(cpendings);
+                    // must be fast and non-blocking!
+                    fireCaptureMerged();
                 }
                 poolExecutor.execute(newer);
             }
@@ -250,6 +261,7 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 						pendings.remove();
 						final Capture newer = ((MyExecutable) pending).getCapture();
 						newer.mergeDirtyTiles(new Capture[] { rest });
+						fireCaptureMerged();
 						return newer;
 					}
 				}
@@ -292,6 +304,13 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 
 		Capture getCapture() {
 			return capture;
+		}
+	}
+
+	private void fireCaptureMerged() {
+		final Runnable listener = onCaptureMerged;
+		if (listener != null) {
+			listener.run();
 		}
 	}
 

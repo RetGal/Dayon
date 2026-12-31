@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -325,6 +326,102 @@ class CompressorEngineTest {
         final CaptureTile[] dirty = new CaptureTile[3];
         dirty[tileIndex] = tile;
         return new Capture(id, false, 0, 0, new Dimension(SIZE * 3, SIZE), new Dimension(SIZE, SIZE), dirty);
+    }
+
+    @Test
+    void notifiesWhenPendingCapturesAreMergedOnQueueFull() throws Exception {
+        // given
+        engine = new CompressorEngine();
+        final AtomicInteger mergedNotifications = new AtomicInteger();
+        final CountDownLatch firstCaptureStarted = new CountDownLatch(1);
+        final CountDownLatch releaseFirstCapture = new CountDownLatch(1);
+        final CountDownLatch capturesCompleted = new CountDownLatch(2);
+        engine.setOnCaptureMerged(mergedNotifications::incrementAndGet);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, compressed) -> {
+            capturesCompleted.countDown();
+            if (captureId == 1) {
+                firstCaptureStarted.countDown();
+                try {
+                    releaseFirstCapture.await();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }
+        });
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(1);
+        engine.onCaptured(capture(1));
+
+        // when
+        try {
+            assertTrue(firstCaptureStarted.await(5, TimeUnit.SECONDS));
+            engine.onCaptured(capture(2));
+            engine.onCaptured(capture(3));
+        } finally {
+            releaseFirstCapture.countDown();
+        }
+
+        // then
+        assertTrue(capturesCompleted.await(5, TimeUnit.SECONDS), "merged captures should be compressed");
+        assertEquals(1, mergedNotifications.get());
+    }
+
+    @Test
+    void notifiesWhenAQueuedCaptureTakesOverRemainingTiles() throws Exception {
+        // given
+        engine = new CompressorEngine();
+        final AtomicInteger mergedNotifications = new AtomicInteger();
+        final CountDownLatch firstChunkSent = new CountDownLatch(1);
+        final CountDownLatch releaseFirstChunk = new CountDownLatch(1);
+        final CountDownLatch chunksCompleted = new CountDownLatch(3);
+        engine.setOnCaptureMerged(mergedNotifications::incrementAndGet);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, compressed) -> {
+            chunksCompleted.countDown();
+            if (firstChunkSent.getCount() > 0) {
+                firstChunkSent.countDown();
+                try {
+                    releaseFirstChunk.await();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }
+        });
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(1);
+        engine.onCaptured(bigCapture(1, false, group(0, 1), group(1, 1), group(2, 1)));
+
+        // when
+        try {
+            assertTrue(firstChunkSent.await(5, TimeUnit.SECONDS));
+            engine.onCaptured(bigCapture(2, false, group(2, 2)));
+        } finally {
+            releaseFirstChunk.countDown();
+        }
+
+        // then
+        assertTrue(chunksCompleted.await(5, TimeUnit.SECONDS), "all chunks should be sent");
+        assertEquals(1, mergedNotifications.get());
+    }
+
+    @Test
+    void doesNotNotifyWhenCapturesAreNotMerged() throws Exception {
+        // given
+        engine = new CompressorEngine();
+        final AtomicInteger mergedNotifications = new AtomicInteger();
+        final CountDownLatch compressed = new CountDownLatch(1);
+        engine.setOnCaptureMerged(mergedNotifications::incrementAndGet);
+        engine.addListener((captureId, compressionMethod, compressionConfiguration, data) -> compressed.countDown());
+        engine.configure(new CompressorEngineConfiguration(CompressionMethod.ZIP, false, 1024, 512));
+        engine.start(10);
+
+        // when
+        engine.onCaptured(capture(1));
+
+        // then
+        assertTrue(compressed.await(5, TimeUnit.SECONDS), "the capture should be compressed");
+        assertEquals(0, mergedNotifications.get());
     }
 
     @Test
