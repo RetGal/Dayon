@@ -613,6 +613,7 @@ public class NetworkAssistedEngine extends NetworkEngine
             connection = TcpSessionTransport.of((SSLSocket) server.accept());
             Toolkit.getDefaultToolkit().beep();
             Log.info(format("Incoming connection from %s", connection.getRemoteHostAddress()));
+            completeHandshake(timeoutMs);
         } catch (IOException e) {
             Log.error("Error accepting incoming connection", e);
             closeConnections();
@@ -632,6 +633,18 @@ public class NetworkAssistedEngine extends NetworkEngine
             fileConnection = null;
             throw e;
         }
+    }
+
+    /**
+     * Assistants up to v19.0.2 only open the file connection after the TLS handshake of the main connection.
+     * They start the handshake once the user has accepted the connection, so it must not time out any earlier than accept.
+     */
+    private void completeHandshake(int timeoutMs) throws IOException {
+        connection.setReadTimeout(timeoutMs);
+        if (connection.getPeerCertificateFingerprint() == null) {
+            throw new IOException("TLS handshake with the assistant failed");
+        }
+        connection.setReadTimeout(0);
     }
 
     private void checkAndUpdateRVS(int localPort, boolean incomplete, String iceInfo) throws IOException {
