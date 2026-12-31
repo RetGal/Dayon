@@ -36,7 +36,7 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 
 	private final Listeners<CompressorEngineListener> listeners = new Listeners<>();
 
-	private volatile Runnable onCaptureMerged;
+	private final AtomicReference<Runnable> onCaptureMerged = new AtomicReference<>();
 
 	private ThreadPoolExecutor executor;
 
@@ -144,7 +144,7 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 	 * The listener must be fast and non-blocking: it is invoked while holding the reset lock.
 	 */
 	public void setOnCaptureMerged(Runnable onCaptureMerged) {
-		this.onCaptureMerged = onCaptureMerged;
+		this.onCaptureMerged.set(onCaptureMerged);
 	}
 
 	public void start(int queueSize) {
@@ -308,7 +308,7 @@ public class CompressorEngine implements ReConfigurable<CompressorEngineConfigur
 	}
 
 	private void fireCaptureMerged() {
-		final Runnable listener = onCaptureMerged;
+		final Runnable listener = onCaptureMerged.get();
 		if (listener != null) {
 			listener.run();
 		}
