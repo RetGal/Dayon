@@ -56,6 +56,8 @@ public class SessionService extends Service {
         }
     }
 
+    // instead of the one of the desktop
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36";
     private static final String ACTION_STOP = "mpo.dayon.android.STOP";
     private static final String CHANNEL_ID = "session";
     private static final int NOTIFICATION_ID = 1;
@@ -91,6 +93,7 @@ public class SessionService extends Service {
         super.onCreate();
         // what the desktop Runner sets up before starting the assistant
         System.setProperty("dayon.application.name", "dayon_assistant");
+        System.setProperty("dayon.user.agent", USER_AGENT);
         final File appHomeDir = getFilesDir();
         System.setProperty("dayon.home", appHomeDir.getAbsolutePath());
         // the engine waits for it before accepting connections

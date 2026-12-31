@@ -1,5 +1,6 @@
 package mpo.dayon.android;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.util.TypedValue;
@@ -14,27 +15,23 @@ import java.util.Map;
 /**
  * The keys missing on a soft keyboard. Modifiers apply to the next key, a long press locks them.
  */
+@SuppressLint("ViewConstructor") // not used in layout files
 class KeyBar extends HorizontalScrollView {
     private static final int HEIGHT_DP = 48;
 
+    private final RemoteKeyboard keyboard;
     private final LinearLayout keys;
     private final Map<Integer, ToggleButton> modifierButtons = new HashMap<>();
-    private ModifierKeys modifiers;
-
-    KeyBar(Context context) {
-        super(context);
-        setBackgroundColor(context.getColor(android.R.color.background_light));
-        keys = new LinearLayout(context);
-        addView(keys);
-    }
 
     /**
      * @param windowsKeyCode depends on the operating system of the assisted
      */
-    void connect(ModifierKeys modifiers, int windowsKeyCode) {
-        this.modifiers = modifiers;
-        keys.removeAllViews();
-        modifierButtons.clear();
+    KeyBar(Context context, RemoteKeyboard keyboard, int windowsKeyCode) {
+        super(context);
+        this.keyboard = keyboard;
+        setBackgroundColor(context.getColor(android.R.color.background_light));
+        keys = new LinearLayout(context);
+        addView(keys);
         addKey("Esc", KeyMapping.VK_ESCAPE);
         addKey("Tab", KeyMapping.VK_TAB);
         addModifier("Ctrl", KeyMapping.VK_CONTROL);
@@ -53,7 +50,7 @@ class KeyBar extends HorizontalScrollView {
         for (int i = 0; i < 12; i++) {
             addKey("F" + (i + 1), KeyMapping.VK_F1 + i);
         }
-        update();
+        keyboard.setChangeListener(this::update);
     }
 
     int getBarHeight() {
@@ -63,17 +60,17 @@ class KeyBar extends HorizontalScrollView {
     /**
      * Shows which modifiers are held: checked, and bold if locked
      */
-    void update() {
+    private void update() {
         modifierButtons.forEach((keyCode, button) -> {
-            button.setChecked(modifiers.isHeld(keyCode));
-            button.setTypeface(modifiers.isLocked(keyCode) ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            button.setChecked(keyboard.isHeld(keyCode));
+            button.setTypeface(keyboard.isLocked(keyCode) ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         });
     }
 
     private void addKey(String label, int keyCode) {
         final Button button = new Button(getContext());
         button.setText(label);
-        button.setOnClickListener(v -> modifiers.type(keyCode));
+        button.setOnClickListener(v -> keyboard.type(keyCode));
         add(button);
     }
 
@@ -81,9 +78,9 @@ class KeyBar extends HorizontalScrollView {
         final ToggleButton button = new ToggleButton(getContext());
         button.setTextOn(label);
         button.setTextOff(label);
-        button.setOnClickListener(v -> modifiers.toggle(keyCode, false));
+        button.setOnClickListener(v -> keyboard.toggleModifier(keyCode, false));
         button.setOnLongClickListener(v -> {
-            modifiers.toggle(keyCode, true);
+            keyboard.toggleModifier(keyCode, true);
             return true;
         });
         modifierButtons.put(keyCode, button);

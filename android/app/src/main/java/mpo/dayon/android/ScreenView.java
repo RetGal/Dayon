@@ -1,5 +1,6 @@
 package mpo.dayon.android;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -18,15 +19,11 @@ import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import mpo.dayon.assistant.control.ControlEngine;
 import mpo.dayon.assistant.gui.AssistantFrameListener;
 
 import static mpo.dayon.android.KeyMapping.CHAR_UNDEFINED;
 import static mpo.dayon.android.KeyMapping.VK_BACK_SPACE;
-import static mpo.dayon.android.KeyMapping.VK_SHIFT;
 import static mpo.dayon.android.KeyMapping.VK_UNDEFINED;
 
 /**
@@ -34,7 +31,8 @@ import static mpo.dayon.android.KeyMapping.VK_UNDEFINED;
  * drag with the left button held, two finger drag = mouse wheel, pinch = zoom, drag = pan if zoomed in, mouse move
  * otherwise. Keys go to the assisted while focused.
  */
-public class ScreenView extends View {
+@SuppressLint("ViewConstructor") // not used in layout files
+class ScreenView extends View {
     private static final float WHEEL_STEP_PX = 60f;
     private static final float MAX_ZOOM = 5f;
     // a two finger gesture zooms once its span changed that much, it scrolls otherwise
@@ -48,11 +46,9 @@ public class ScreenView extends View {
     private final GestureDetector gestures;
     private final ScaleGestureDetector scaleGestures;
     private final int touchSlop;
-    // android key code => sent key code, so that releases match their presses
-    private final Map<Integer, Integer> pressedKeys = new HashMap<>();
-
-    private RemoteScreen remoteScreen;
-    private AssistantFrameListener listener;
+    private final RemoteScreen remoteScreen;
+    private final AssistantFrameListener listener;
+    private final RemoteKeyboard keyboard;
 
     private float wheel;
     private float zoom = 1f;
@@ -71,8 +67,15 @@ public class ScreenView extends View {
     // on the assisted
     private int[] lastClick = {0, 0};
 
-    public ScreenView(Context context) {
+    /**
+     * @param listener receives the mouse input
+     * @param keyboard receives the key input
+     */
+    ScreenView(Context context, RemoteScreen remoteScreen, AssistantFrameListener listener, RemoteKeyboard keyboard) {
         super(context);
+        this.remoteScreen = remoteScreen;
+        this.listener = listener;
+        this.keyboard = keyboard;
         setFocusable(true);
         setFocusableInTouchMode(true);
         setBackgroundColor(Color.BLACK);
@@ -142,14 +145,6 @@ public class ScreenView extends View {
         });
         // double tap and drag would conflict with double clicks
         scaleGestures.setQuickScaleEnabled(false);
-    }
-
-    /**
-     * @param listener receives the input
-     */
-    void connect(RemoteScreen remoteScreen, AssistantFrameListener listener) {
-        this.remoteScreen = remoteScreen;
-        this.listener = listener;
         remoteScreen.setChangeListener(this::postInvalidate);
     }
 
@@ -170,16 +165,8 @@ public class ScreenView extends View {
         invalidate();
     }
 
-    void resetZoom() {
-        zoom = 1f;
-        invalidate();
-    }
-
     @Override
     protected void onDraw(Canvas canvas) {
-        if (remoteScreen == null) {
-            return;
-        }
         synchronized (remoteScreen) {
             final Bitmap bitmap = remoteScreen.getBitmap();
             if (bitmap == null) {
@@ -231,9 +218,6 @@ public class ScreenView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (listener == null) {
-            return false;
-        }
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             zooming = false;
             multiTouch = false;
@@ -296,66 +280,36 @@ public class ScreenView extends View {
     }
 
     /**
-     * Characters are typed (see type), other keys and shortcuts are pressed and released as they are.
+     * Characters are typed, other keys and shortcuts are pressed and released as they are.
      */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (listener == null) {
-            return super.onKeyDown(keyCode, event);
-        }
         final char keyChar = KeyMapping.toKeyChar(event);
         final boolean shortcut = event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed();
         if (keyChar != CHAR_UNDEFINED && !Character.isISOControl(keyChar) && !shortcut) {
-            type(String.valueOf(keyChar));
+            keyboard.type(String.valueOf(keyChar));
             return true;
         }
         final int sent = KeyMapping.toKeyCode(event);
         if (sent == VK_UNDEFINED) {
             return super.onKeyDown(keyCode, event);
         }
-        pressedKeys.put(keyCode, sent);
-        listener.onKeyPressed(sent, keyChar);
+        keyboard.press(sent, keyChar);
         return true;
     }
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
-        final Integer sent = pressedKeys.remove(keyCode);
-        if (sent == null) {
-            return super.onKeyUp(keyCode, event);
-        }
-        listener.onKeyReleased(sent, KeyMapping.toKeyChar(event));
-        return true;
+        return keyboard.release(KeyMapping.toKeyCode(event), KeyMapping.toKeyChar(event)) || super.onKeyUp(keyCode, event);
     }
 
     @Override
     public boolean onKeyMultiple(int keyCode, int repeatCount, KeyEvent event) {
-        if (listener == null || event.getCharacters() == null) {
+        if (event.getCharacters() == null) {
             return super.onKeyMultiple(keyCode, repeatCount, event);
         }
-        type(event.getCharacters());
+        keyboard.type(event.getCharacters());
         return true;
-    }
-
-    /**
-     * Letters, digits and space are pressed by their key code (as the desktop assistant does), with shift
-     * for capitals unless it is held anyway; the assisted types anything else as unicode.
-     */
-    private void type(CharSequence text) {
-        for (int i = 0; i < text.length(); i++) {
-            final char keyChar = text.charAt(i);
-            final int keyCode = KeyMapping.toKeyCode(keyChar);
-            final boolean shift = keyCode != VK_UNDEFINED && Character.isUpperCase(keyChar)
-                    && !pressedKeys.containsValue(VK_SHIFT);
-            if (shift) {
-                listener.onKeyPressed(VK_SHIFT, CHAR_UNDEFINED);
-            }
-            listener.onKeyPressed(keyCode, keyChar);
-            listener.onKeyReleased(keyCode, keyChar);
-            if (shift) {
-                listener.onKeyReleased(VK_SHIFT, CHAR_UNDEFINED);
-            }
-        }
     }
 
     @Override
@@ -373,17 +327,14 @@ public class ScreenView extends View {
         return new BaseInputConnection(this, false) {
             @Override
             public boolean commitText(CharSequence text, int newCursorPosition) {
-                if (listener != null) {
-                    type(text);
-                }
+                keyboard.type(text);
                 return true;
             }
 
             @Override
             public boolean deleteSurroundingText(int beforeLength, int afterLength) {
-                for (int i = 0; listener != null && i < beforeLength; i++) {
-                    listener.onKeyPressed(VK_BACK_SPACE, CHAR_UNDEFINED);
-                    listener.onKeyReleased(VK_BACK_SPACE, CHAR_UNDEFINED);
+                for (int i = 0; i < beforeLength; i++) {
+                    keyboard.type(VK_BACK_SPACE);
                 }
                 return true;
             }

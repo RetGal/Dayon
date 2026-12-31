@@ -2,15 +2,11 @@ package mpo.dayon.android;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.Typeface;
 import android.text.InputType;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.Arrays;
@@ -29,43 +25,30 @@ import static mpo.dayon.common.utils.SystemUtilities.isValidUrl;
 /**
  * The network settings of the desktop assistant, without auto accept (always on).
  */
-class NetworkSettingsDialog {
+class NetworkSettingsDialog extends SettingsDialog {
     private static final String TURN_HINT = "host:port[:user[:password]]";
 
-    private final Context context;
-    private final LinearLayout panel;
     private final EditText port;
     private final RadioButton customTokenServer;
     private final EditText customTokenServerUrl;
     private final List<EditText> turnServers;
 
     NetworkSettingsDialog(Context context, NetworkAssistantEngineConfiguration configuration) {
-        this.context = context;
-        panel = new LinearLayout(context);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        final int padding = dp(20);
-        panel.setPadding(padding, padding / 2, padding, 0);
-
-        addTitle("connection.settings.portNumber");
+        super(context);
+        addTitle(translate("connection.settings.portNumber"));
         port = new EditText(context);
         port.setInputType(InputType.TYPE_CLASS_NUMBER);
         port.setText(String.valueOf(configuration.getPort()));
         panel.addView(port);
 
-        addTitle("token.server");
+        addTitle(translate("token.server"));
         final RadioGroup tokenServers = new RadioGroup(context);
-        final RadioButton defaultTokenServer = new RadioButton(context);
-        defaultTokenServer.setId(View.generateViewId());
-        defaultTokenServer.setText(translate("token.default.server"));
+        final RadioButton defaultTokenServer = addRadio(tokenServers, translate("token.default.server"));
         final TextView defaultTokenServerUrl = new TextView(context);
         defaultTokenServerUrl.setText(DEFAULT_TOKEN_SERVER_URL);
         defaultTokenServerUrl.setPadding(dp(32), 0, 0, 0);
-        customTokenServer = new RadioButton(context);
-        customTokenServer.setId(View.generateViewId());
-        customTokenServer.setText(translate("token.custom.server"));
-        tokenServers.addView(defaultTokenServer);
         tokenServers.addView(defaultTokenServerUrl);
-        tokenServers.addView(customTokenServer);
+        customTokenServer = addRadio(tokenServers, translate("token.custom.server"));
         panel.addView(tokenServers);
         customTokenServerUrl = new EditText(context);
         customTokenServerUrl.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -78,17 +61,9 @@ class NetworkSettingsDialog {
         customTokenServerUrl.setEnabled(custom);
         tokenServers.setOnCheckedChangeListener((group, id) -> customTokenServerUrl.setEnabled(id == customTokenServer.getId()));
 
-        addTitle("connection.settings.turn.servers");
+        addTitle(translate("connection.settings.turn.servers"));
         final String[] servers = configuration.getIceTurnServers().split(",", -1);
         turnServers = Arrays.asList(addTurnServer(servers[0]), addTurnServer(servers.length > 1 ? servers[1] : ""));
-    }
-
-    private void addTitle(String key) {
-        final TextView title = new TextView(context);
-        title.setText(translate(key));
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, dp(16), 0, 0);
-        panel.addView(title);
     }
 
     private EditText addTurnServer(String server) {
@@ -100,21 +75,12 @@ class NetworkSettingsDialog {
         return field;
     }
 
-    private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics());
-    }
-
     /**
      * Stays open until the input is valid or cancelled.
      */
     void show(Consumer<NetworkAssistantEngineConfiguration> onOk) {
-        final ScrollView scroll = new ScrollView(context);
-        scroll.addView(panel);
-        final AlertDialog dialog = new AlertDialog.Builder(context)
-                .setTitle(translate("connection.network"))
-                .setView(scroll)
+        final AlertDialog dialog = createDialog(translate("connection.network"))
                 .setPositiveButton(translate("ok"), null)
-                .setNegativeButton(translate("cancel"), null)
                 .show();
         final View ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         ok.setOnClickListener(v -> {
