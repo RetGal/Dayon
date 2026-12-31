@@ -67,6 +67,13 @@ public class DeCompressorEngine implements NetworkCaptureMessageHandler {
 	}
 
 	/**
+	 * Ends the thread, later captures are dropped
+	 */
+	public void stop() {
+		executor.shutdown();
+	}
+
+	/**
 	 * Should not block as called from the network incoming message thread (!)
 	 */
 	@Override

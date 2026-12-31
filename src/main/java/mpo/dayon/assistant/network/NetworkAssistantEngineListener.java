@@ -5,6 +5,9 @@ import java.io.IOException;
 import mpo.dayon.common.event.Listener;
 import mpo.dayon.common.network.transport.SessionTransport;
 
+/**
+ * Events which not every user interface shows are optional.
+ */
 public interface NetworkAssistantEngineListener extends Listener {
 	void onReady();
 
@@ -16,7 +19,8 @@ public interface NetworkAssistantEngineListener extends Listener {
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onConnecting();
+	default void onConnecting() {
+	}
 
 	/**
 	 * Should not block as called from the network receiving thread (!)
@@ -31,39 +35,48 @@ public interface NetworkAssistantEngineListener extends Listener {
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onByteReceived(int count);
+	default void onByteReceived(int count) {
+	}
 
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onClipboardReceived();
+	default void onClipboardReceived() {
+	}
 
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onClipboardSent();
+	default void onClipboardSent() {
+	}
 
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onResizeScreen(int width, int height);
+	default void onResizeScreen(int width, int height) {
+	}
 
 	/**
 	 * Should not block as called from the network receiving thread (!)
 	 */
-	void onDisconnecting();
+	default void onDisconnecting() {
+	}
 
-	void onTerminating();
+	default void onTerminating() {
+	}
 
 	void onIOError(IOException error);
 
 	void onFingerprinted(String fingerprints);
 
-	void onReconfigured(NetworkAssistantEngineConfiguration configuration);
+	default void onReconfigured(NetworkAssistantEngineConfiguration configuration) {
+	}
 
-	void onCheckingPeerStatus(boolean blink);
+	default void onCheckingPeerStatus(boolean blink) {
+	}
 
-	void onPeerIsAccessible(String address, int port, boolean isPeerAccessible);
+	default void onPeerIsAccessible(String address, int port, boolean isPeerAccessible) {
+	}
 
 	void onSessionInterrupted();
 }

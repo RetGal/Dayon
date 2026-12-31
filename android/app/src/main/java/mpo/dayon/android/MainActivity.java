@@ -2,16 +2,19 @@ package mpo.dayon.android;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -20,29 +23,16 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
-import java.io.File;
-import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.ArrayList;
+import java.util.List;
 
-import mpo.dayon.assistant.control.ControlEngine;
-import mpo.dayon.assistant.decompressor.DeCompressorEngine;
-import mpo.dayon.assistant.network.NetworkAssistantEngine;
 import mpo.dayon.assistant.network.NetworkAssistantEngineConfiguration;
-import mpo.dayon.assistant.network.NetworkAssistantEngineListener;
 import mpo.dayon.common.capture.CaptureEngineConfiguration;
-import mpo.dayon.common.compressor.CompressorEngineConfiguration;
-import mpo.dayon.common.error.ErrorHandler;
-import mpo.dayon.common.log.Log;
-import mpo.dayon.common.network.Token;
-import mpo.dayon.common.network.transport.SessionTransport;
-import mpo.dayon.common.security.KeystorePreparation;
 
 import static mpo.dayon.common.babylon.Babylon.translate;
-import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
 
 /**
- * Android counterpart of the desktop Assistant: request a token, wait for the assisted, show its screen.
+ * The user interface of the assistant: renders the state of the SessionService, which does the actual work.
  */
 public class MainActivity extends Activity {
     private static final int MENU_KEYBOARD = 1;
@@ -51,21 +41,13 @@ public class MainActivity extends Activity {
     private static final int MENU_CAPTURE = 4;
     private static final int MENU_FULLSCREEN = 5;
 
-    private static final int REQUEST_LOCAL_NETWORK = 1;
+    private static final int REQUEST_PERMISSIONS = 1;
     private static final int ANDROID_17 = 37;
 
-    private static final Token TOKEN = new Token(NetworkAssistantEngine.TOKEN_PARAMS);
-
-    // network calls are not allowed on the UI thread
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-
-    private NetworkAssistantEngineConfiguration networkConfiguration;
-    private NetworkAssistantEngine networkEngine;
-    private ControlEngine controlEngine;
-    private AndroidClipboardHandler clipboard;
-    private String publicIp;
-    // continues once the permission request is answered
-    private Runnable pendingStart;
+    // null until bound
+    private SessionService session;
+    private boolean permissionsRequested;
+    private boolean startWithToken;
 
     private LinearLayout connectPanel;
     private TextView status;
@@ -78,40 +60,68 @@ public class MainActivity extends Activity {
     private boolean fullscreen;
     private boolean systemBarsHidden;
 
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            session = ((SessionService.LocalBinder) service).getService();
+            session.setChangeListener(MainActivity.this::render);
+            screen.connect(session.getScreen(), session.getControlEngine());
+            render();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            // never happens: same process
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // what the desktop Runner sets up before starting the assistant
-        System.setProperty("dayon.application.name", "dayon_assistant");
-        final File appHomeDir = getFilesDir();
-        System.setProperty("dayon.home", appHomeDir.getAbsolutePath());
-        // the engine waits for it before accepting connections
-        KeystorePreparation.start(() -> KeystoreFactory.prepare(appHomeDir));
-        // needs java.net.http (missing on Android) and is pointless on a phone
-        System.setProperty("ice4j.harvest.mapping.aws.enabled", "false");
-        ErrorHandler.attach(this);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
         screen = new ScreenView(this);
-        final DeCompressorEngine decompressor = new DeCompressorEngine((capture, cacheHits, compressionRatio) -> screen.update(capture));
-        decompressor.start(8);
-        clipboard = new AndroidClipboardHandler(this);
-        networkEngine = new NetworkAssistantEngine(decompressor, mouse -> screen.setMouseLocation(mouse.getX(), mouse.getY()), clipboard);
-        final NetworkAssistantEngineConfiguration preferences = new NetworkAssistantEngineConfiguration();
-        // no dialog to accept incoming connections
-        networkConfiguration = new NetworkAssistantEngineConfiguration(preferences.getPort(), preferences.getTokenServerUrl(), true, preferences.getIceTurnServers());
-        applyTokenServer();
-        networkEngine.configure(networkConfiguration);
-        networkEngine.addListener(new Listener());
-        controlEngine = new ControlEngine(networkEngine);
-        screen.setListener(controlEngine);
-
         connectPanel = createConnectPanel();
         setContentView(connectPanel);
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
             onSystemBarsChanged(insets.isVisible(WindowInsets.Type.statusBars()));
             return v.onApplyWindowInsets(insets);
         });
+        bindService(new Intent(this, SessionService.class), connection, BIND_AUTO_CREATE);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (session != null) {
+            session.setChangeListener(null);
+            session.getScreen().setChangeListener(null);
+        }
+        // a running session goes on without the activity
+        unbindService(connection);
+        super.onDestroy();
+    }
+
+    /**
+     * Called on every change of the session.
+     */
+    private void render() {
+        final boolean idle = session.getState() == SessionService.State.IDLE;
+        tokenButton.setEnabled(idle);
+        startButton.setEnabled(idle);
+        token.setText(session.getTokenString());
+        status.setText(session.getStatus());
+        getActionBar().setSubtitle(session.getFingerprints());
+        if (isConnected() && screen.getParent() == null) {
+            screen.resetZoom();
+            setContentView(screen);
+            screen.requestFocus();
+        } else if (!isConnected() && connectPanel.getParent() == null) {
+            leaveFullscreen();
+            setContentView(connectPanel);
+        }
+        invalidateOptionsMenu();
+    }
+
+    private boolean isConnected() {
+        return session != null && session.getState() == SessionService.State.CONNECTED;
     }
 
     /**
@@ -157,15 +167,10 @@ public class MainActivity extends Activity {
         token = new TextView(this);
         token.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
         token.setTextIsSelectable(true);
-        tokenButton = new Button(this);
-        tokenButton.setText(translate("token.create.msg"));
-        tokenButton.setOnClickListener(v -> withLocalNetwork(this::requestTokenAndStart));
+        tokenButton = createStartButton("token.create.msg", true);
         // without token: the assisted connects directly to address and port
-        startButton = new Button(this);
-        startButton.setText(translate("start.session"));
-        startButton.setOnClickListener(v -> withLocalNetwork(this::startWithoutToken));
+        startButton = createStartButton("start.session", false);
         status = new TextView(this);
-        status.setText(translate("ready"));
         panel.addView(token);
         panel.addView(tokenButton);
         panel.addView(startButton);
@@ -173,103 +178,69 @@ public class MainActivity extends Activity {
         return panel;
     }
 
+    private Button createStartButton(String key, boolean withToken) {
+        final Button button = new Button(this);
+        button.setText(translate(key));
+        button.setOnClickListener(v -> requestPermissionsAndStart(withToken));
+        // until the service is bound
+        button.setEnabled(false);
+        return button;
+    }
+
     /**
      * To be asked before the engine touches the network: UPnP searches the router only once per process.
      */
-    private void withLocalNetwork(Runnable start) {
-        if (pendingStart != null) {
+    private void requestPermissionsAndStart(boolean withToken) {
+        if (permissionsRequested) {
             // a second request would cancel the first one
             return;
         }
-        if (Build.VERSION.SDK_INT < ANDROID_17
-                || checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {
-            start.run();
+        final List<String> missing = new ArrayList<>();
+        if (isLocalNetworkDenied()) {
+            missing.add(Manifest.permission.ACCESS_LOCAL_NETWORK);
+        }
+        // the session also runs without its notification being visible
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (missing.isEmpty()) {
+            session.start(withToken);
             return;
         }
-        pendingStart = start;
-        requestPermissions(new String[]{Manifest.permission.ACCESS_LOCAL_NETWORK}, REQUEST_LOCAL_NETWORK);
+        permissionsRequested = true;
+        startWithToken = withToken;
+        requestPermissions(missing.toArray(new String[0]), REQUEST_PERMISSIONS);
+    }
+
+    private boolean isLocalNetworkDenied() {
+        return Build.VERSION.SDK_INT >= ANDROID_17
+                && checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED;
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != REQUEST_LOCAL_NETWORK || pendingStart == null) {
+        // not requested: the activity has been recreated in the meantime
+        if (requestCode != REQUEST_PERMISSIONS || !permissionsRequested) {
             return;
         }
-        final Runnable start = pendingStart;
-        pendingStart = null;
+        permissionsRequested = false;
         if (grantResults.length == 0) {
             // interrupted without an answer
             return;
         }
-        if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+        if (isLocalNetworkDenied()) {
             // connections over the internet still work
             Toast.makeText(this, R.string.local_network_denied, Toast.LENGTH_LONG).show();
         }
-        start.run();
-    }
-
-    private void startWithoutToken() {
-        setButtonsEnabled(false);
-        token.setText("");
-        TOKEN.reset();
-        worker.execute(() -> {
-            if (publicIp == null) {
-                publicIp = networkEngine.resolvePublicIp();
-            }
-            // as the desktop: tells the engine whether the port is reachable
-            networkEngine.selfTest(publicIp, networkConfiguration.getPort());
-            networkEngine.start(false, TOKEN);
-        });
-    }
-
-    private void requestTokenAndStart() {
-        setButtonsEnabled(false);
-        token.setText("");
-        status.setText(translate("token.request.msg"));
-        worker.execute(() -> {
-            try {
-                if (publicIp == null) {
-                    publicIp = networkEngine.resolvePublicIp();
-                }
-                networkEngine.requestToken(TOKEN, tokenServerUrl() + NetworkAssistantEngine.PORT_PARAMS, publicIp, null, false);
-                final String tokenString = TOKEN.getTokenString();
-                clipboard.setText(tokenString);
-                runOnUiThread(() -> token.setText(tokenString));
-                networkEngine.start(false, TOKEN);
-            } catch (IOException ex) {
-                Log.error("Could not obtain token", ex);
-                showConnectPanel(translate("token.create.error.msg"));
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-        });
-    }
-
-    private String tokenServerUrl() {
-        final String url = networkConfiguration.getTokenServerUrl();
-        return url.isEmpty() ? DEFAULT_TOKEN_SERVER_URL : url;
-    }
-
-    /**
-     * As the desktop Assistant: the engine reads a custom token server from this property.
-     */
-    private void applyTokenServer() {
-        if (tokenServerUrl().equals(DEFAULT_TOKEN_SERVER_URL)) {
-            System.clearProperty("dayon.custom.tokenServer");
-        } else {
-            System.setProperty("dayon.custom.tokenServer", tokenServerUrl());
-        }
+        session.start(startWithToken);
     }
 
     private void showNetworkSettings() {
-        new NetworkSettingsDialog(this, networkConfiguration).show(configuration -> {
-            if (!configuration.equals(networkConfiguration)) {
-                configuration.persist();
-                networkConfiguration = configuration;
-                applyTokenServer();
-                networkEngine.reconfigure(configuration);
-                token.setText("");
+        final NetworkAssistantEngineConfiguration current = session.getNetworkConfiguration();
+        new NetworkSettingsDialog(this, current).show(configuration -> {
+            if (!configuration.equals(current)) {
+                session.setNetworkConfiguration(configuration);
             }
         });
     }
@@ -278,38 +249,8 @@ public class MainActivity extends Activity {
         final CaptureEngineConfiguration current = new CaptureEngineConfiguration();
         new CaptureSettingsDialog(this, current).show(configuration -> {
             if (!configuration.equals(current)) {
-                configuration.persist();
-                // applies to a running session, the next one sends it when connected
-                worker.execute(() -> networkEngine.sendCaptureConfiguration(configuration));
+                session.setCaptureConfiguration(configuration);
             }
-        });
-    }
-
-    private void showConnectPanel(String message) {
-        runOnUiThread(() -> {
-            status.setText(message);
-            setButtonsEnabled(true);
-            if (screen.getParent() != null) {
-                getActionBar().setSubtitle(null);
-                leaveFullscreen();
-                setContentView(connectPanel);
-            }
-        });
-    }
-
-    private void setButtonsEnabled(boolean enabled) {
-        tokenButton.setEnabled(enabled);
-        startButton.setEnabled(enabled);
-        // settings only while idle
-        invalidateOptionsMenu();
-    }
-
-    private void showScreen() {
-        runOnUiThread(() -> {
-            setContentView(screen);
-            screen.requestFocus();
-            // offers the full screen
-            invalidateOptionsMenu();
         });
     }
 
@@ -331,149 +272,36 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
-        final boolean idle = startButton.isEnabled();
-        // only once the assisted screen is shown
-        menu.findItem(MENU_FULLSCREEN).setVisible(!idle && screen.getParent() != null);
-        menu.findItem(MENU_KEYBOARD).setVisible(!idle);
-        menu.findItem(MENU_STOP).setVisible(!idle);
+        final boolean idle = session != null && session.getState() == SessionService.State.IDLE;
+        menu.findItem(MENU_FULLSCREEN).setVisible(isConnected());
+        menu.findItem(MENU_KEYBOARD).setVisible(isConnected());
         menu.findItem(MENU_SETTINGS).setVisible(idle);
+        menu.findItem(MENU_CAPTURE).setVisible(session != null);
+        menu.findItem(MENU_STOP).setVisible(session != null && !idle);
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == MENU_FULLSCREEN) {
-            enterFullscreen();
-            return true;
-        }
-        if (item.getItemId() == MENU_KEYBOARD) {
-            screen.requestFocus();
-            getSystemService(InputMethodManager.class).showSoftInput(screen, 0);
-            return true;
-        }
-        if (item.getItemId() == MENU_CAPTURE) {
-            showCaptureSettings();
-            return true;
-        }
-        if (item.getItemId() == MENU_SETTINGS) {
-            showNetworkSettings();
-            return true;
-        }
-        if (item.getItemId() == MENU_STOP) {
-            worker.execute(() -> networkEngine.cancel(false));
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
-    @Override
-    protected void onDestroy() {
-        worker.execute(() -> networkEngine.cancel(false));
-        worker.shutdown();
-        super.onDestroy();
-    }
-
-    private class Listener implements NetworkAssistantEngineListener {
-        @Override
-        public void onReady() {
-            // nothing to do
-        }
-
-        @Override
-        public void onStarting(int port, boolean isPortAccessible) {
-            screen.reset();
-            runOnUiThread(() -> {
-                setButtonsEnabled(false);
-                status.setText(translate("accepting", port));
-            });
-        }
-
-        @Override
-        public void onConnecting() {
-            // nothing to do
-        }
-
-        @Override
-        public boolean onAccepted(SessionTransport connection, boolean autoAccept) {
-            if (connection == null || !connection.isConnected()) {
-                Log.warn("Connection was already terminated");
-                return false;
-            }
-            return true;
-        }
-
-        @Override
-        public void onConnected(SessionTransport connection, char osId, String inputLocale, int peerMajorVersion) {
-            new Thread(() -> {
-                networkEngine.sendCompressorConfiguration(new CompressorEngineConfiguration());
-                // apply the capture reset after resetting the assisted's compression cache
-                networkEngine.sendCaptureConfiguration(new CaptureEngineConfiguration());
-            }, "EngineSettingsSender").start();
-            showScreen();
-        }
-
-        @Override
-        public void onByteReceived(int count) {
-            // nothing to do
-        }
-
-        @Override
-        public void onClipboardReceived() {
-            // nothing to do
-        }
-
-        @Override
-        public void onClipboardSent() {
-            // nothing to do
-        }
-
-        @Override
-        public void onResizeScreen(int width, int height) {
-            // the screen view fits any size
-        }
-
-        @Override
-        public void onDisconnecting() {
-            controlEngine.reset();
-            showConnectPanel(translate("ready"));
-        }
-
-        @Override
-        public void onTerminating() {
-            controlEngine.reset();
-            showConnectPanel(translate("ready"));
-        }
-
-        @Override
-        public void onIOError(IOException error) {
-            controlEngine.reset();
-            // TODO translate: might be a message key (version.wrong), otherwise an English text or null
-            showConnectPanel(error.getMessage());
-        }
-
-        @Override
-        public void onFingerprinted(String fingerprints) {
-            runOnUiThread(() -> getActionBar().setSubtitle(fingerprints != null ? fingerprints : translate("compatibility.mode.enable")));
-        }
-
-        @Override
-        public void onReconfigured(NetworkAssistantEngineConfiguration configuration) {
-            // nothing to do
-        }
-
-        @Override
-        public void onCheckingPeerStatus(boolean blink) {
-            // nothing to do
-        }
-
-        @Override
-        public void onPeerIsAccessible(String address, int port, boolean isPeerAccessible) {
-            // nothing to do
-        }
-
-        @Override
-        public void onSessionInterrupted() {
-            controlEngine.reset();
+        switch (item.getItemId()) {
+            case MENU_FULLSCREEN:
+                enterFullscreen();
+                return true;
+            case MENU_KEYBOARD:
+                screen.requestFocus();
+                getSystemService(InputMethodManager.class).showSoftInput(screen, 0);
+                return true;
+            case MENU_SETTINGS:
+                showNetworkSettings();
+                return true;
+            case MENU_CAPTURE:
+                showCaptureSettings();
+                return true;
+            case MENU_STOP:
+                session.stop();
+                return true;
+            default:
+                return super.onOptionsItemSelected(item);
         }
     }
 }
