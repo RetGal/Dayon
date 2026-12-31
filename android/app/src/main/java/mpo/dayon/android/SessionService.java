@@ -246,7 +246,7 @@ public class SessionService extends Service {
                 new Intent(this, SessionService.class).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(getString(R.string.app_name))
+                .setContentTitle(translate("android.appName"))
                 .setContentText(status)
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_notification),

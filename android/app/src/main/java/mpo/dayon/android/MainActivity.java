@@ -235,7 +235,7 @@ public class MainActivity extends Activity {
         }
         if (isLocalNetworkDenied()) {
             // connections over the internet still work
-            Toast.makeText(this, R.string.local_network_denied, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, translate("android.localNetworkDenied"), Toast.LENGTH_LONG).show();
         }
         session.start(startWithToken);
     }
@@ -261,9 +261,9 @@ public class MainActivity extends Activity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         // while connected all of them fit even in portrait: without overflow menu, stop stays on the far right
-        menu.add(Menu.NONE, MENU_FULLSCREEN, Menu.NONE, R.string.fullscreen)
+        menu.add(Menu.NONE, MENU_FULLSCREEN, Menu.NONE, translate("android.fullscreen"))
                 .setIcon(R.drawable.ic_fullscreen).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-        menu.add(Menu.NONE, MENU_KEYBOARD, Menu.NONE, R.string.keyboard)
+        menu.add(Menu.NONE, MENU_KEYBOARD, Menu.NONE, translate("android.keyboard"))
                 .setIcon(R.drawable.ic_keyboard).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, translate("connection.network"))
                 .setIcon(R.drawable.ic_network).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
