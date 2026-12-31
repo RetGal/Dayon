@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The key identifies this installation: it must neither be uploaded nor cloned to another device -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="keystore.jks" />
+        <exclude domain="file" path="keystore.jks.tmp" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="keystore.jks" />
+        <exclude domain="file" path="keystore.jks.tmp" />
+    </device-transfer>
+</data-extraction-rules>
