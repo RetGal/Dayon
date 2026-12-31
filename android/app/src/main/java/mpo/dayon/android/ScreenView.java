@@ -66,6 +66,10 @@ public class ScreenView extends View {
     private boolean dragging;
     private float longPressX;
     private float longPressY;
+    // by the soft keyboard and the key bar
+    private int coveredHeight;
+    // on the assisted
+    private int[] lastClick = {0, 0};
 
     public ScreenView(Context context) {
         super(context);
@@ -149,6 +153,23 @@ public class ScreenView extends View {
         remoteScreen.setChangeListener(this::postInvalidate);
     }
 
+    /**
+     * Keeps the scale and moves the last click, usually the text field to type into, out of the covered area.
+     */
+    void setCoveredHeight(int coveredHeight) {
+        if (this.coveredHeight == coveredHeight) {
+            return;
+        }
+        this.coveredHeight = coveredHeight;
+        final int visibleHeight = getHeight() - coveredHeight;
+        final float[] click = {lastClick[0], lastClick[1]};
+        matrix.mapPoints(click);
+        if (click[1] > visibleHeight) {
+            offsetY -= click[1] - visibleHeight / 2f;
+        }
+        invalidate();
+    }
+
     void resetZoom() {
         zoom = 1f;
         invalidate();
@@ -166,7 +187,7 @@ public class ScreenView extends View {
             }
             final float scale = zoom * Math.min((float) getWidth() / bitmap.getWidth(), (float) getHeight() / bitmap.getHeight());
             offsetX = clamp(offsetX, getWidth(), bitmap.getWidth() * scale);
-            offsetY = clamp(offsetY, getHeight(), bitmap.getHeight() * scale);
+            offsetY = clamp(offsetY, getHeight() - coveredHeight, bitmap.getHeight() * scale);
             matrix.setScale(scale, scale);
             matrix.postTranslate(offsetX, offsetY);
             matrix.invert(inverse);
@@ -262,6 +283,7 @@ public class ScreenView extends View {
 
     private void click(float x, float y, int button) {
         final int[] xy = toRemote(x, y);
+        lastClick = xy;
         listener.onMouseMove(xy[0], xy[1]);
         listener.onMousePressed(xy[0], xy[1], button);
         listener.onMouseReleased(xy[0], xy[1], button);
