@@ -1,6 +1,6 @@
 # Sources (relative to src/main/java) shared with the Android port of the assistant (android/app/build.gradle).
 # Enforced by mpo.dayon.SharedSourcesTest: shared sources must neither use APIs missing on Android
-# (AWT, Swing, ImageIO, java.net.http, ObjectInputFilter, ...) nor desktop-only sources.
+# (AWT, Swing, ImageIO, java.net.http, ObjectInputFilter, XZ, ...) nor desktop-only sources.
 #
 # include <pattern>  shared
 # exclude <pattern>  desktop only
@@ -25,4 +25,5 @@ exclude mpo/dayon/common/network/TransferableFiles.java
 replace mpo/dayon/common/error/ErrorHandler.java
 replace mpo/dayon/common/error/FatalErrorHandler.java
 replace mpo/dayon/common/network/TransferableImage.java
+replace mpo/dayon/common/squeeze/XzZipper.java
 replace mpo/dayon/common/utils/CapsLock.java

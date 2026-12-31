@@ -31,7 +31,7 @@ class SharedSourcesTest {
     private static final Path SOURCES = Paths.get("src", "main", "java");
     private static final Path DEFINITION = Paths.get("src", "main", "shared-sources.txt");
 
-    // JDK APIs not available on Android
+    // JDK APIs and libraries not available on Android
     private static final List<Pattern> FORBIDDEN_APIS = List.of(
             Pattern.compile("\\bjava\\.awt\\b"),
             Pattern.compile("\\bjavax\\.swing\\b"),
@@ -40,7 +40,8 @@ class SharedSourcesTest {
             Pattern.compile("\\bjava\\.util\\.prefs\\b"),
             Pattern.compile("\\bjava\\.lang\\.management\\b"),
             Pattern.compile("\\bObjectInputFilter\\b"),
-            Pattern.compile("\\bProcessHandle\\b"));
+            Pattern.compile("\\bProcessHandle\\b"),
+            Pattern.compile("\\borg\\.tukaani\\b"));
 
     private static final Pattern IMPORT = Pattern.compile("^\\s*import\\s+(static\\s+)?([\\w.]+?)(\\.\\*)?\\s*;", Pattern.MULTILINE);
     private static final Pattern QUALIFIED_REFERENCE = Pattern.compile("\\bmpo\\.dayon(?:\\.\\w+)+");
