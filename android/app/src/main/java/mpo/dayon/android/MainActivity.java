@@ -9,12 +9,16 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,6 +49,7 @@ public class MainActivity extends Activity {
     private static final int MENU_STOP = 2;
     private static final int MENU_SETTINGS = 3;
     private static final int MENU_CAPTURE = 4;
+    private static final int MENU_FULLSCREEN = 5;
 
     private static final int REQUEST_LOCAL_NETWORK = 1;
     private static final int ANDROID_17 = 37;
@@ -68,6 +73,10 @@ public class MainActivity extends Activity {
     private Button tokenButton;
     private Button startButton;
     private ScreenView screen;
+
+    private final OnBackInvokedCallback backLeavesFullscreen = this::leaveFullscreen;
+    private boolean fullscreen;
+    private boolean systemBarsHidden;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -99,6 +108,46 @@ public class MainActivity extends Activity {
 
         connectPanel = createConnectPanel();
         setContentView(connectPanel);
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
+            onSystemBarsChanged(insets.isVisible(WindowInsets.Type.statusBars()));
+            return v.onApplyWindowInsets(insets);
+        });
+    }
+
+    /**
+     * Hides the menu and the system bars, until the user swipes from the edge of the screen or goes back.
+     */
+    private void enterFullscreen() {
+        if (fullscreen) {
+            return;
+        }
+        fullscreen = true;
+        systemBarsHidden = false;
+        getActionBar().hide();
+        final WindowInsetsController systemBars = getWindow().getInsetsController();
+        // unlike transient bars, those shown by a swipe are reported and stay
+        systemBars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
+        systemBars.hide(WindowInsets.Type.systemBars());
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backLeavesFullscreen);
+    }
+
+    private void leaveFullscreen() {
+        if (!fullscreen) {
+            return;
+        }
+        fullscreen = false;
+        getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backLeavesFullscreen);
+        getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
+        getActionBar().show();
+    }
+
+    private void onSystemBarsChanged(boolean visible) {
+        if (!visible) {
+            systemBarsHidden = true;
+        } else if (systemBarsHidden) {
+            // shown again by the user, not just about to be hidden
+            leaveFullscreen();
+        }
     }
 
     private LinearLayout createConnectPanel() {
@@ -242,6 +291,7 @@ public class MainActivity extends Activity {
             setButtonsEnabled(true);
             if (screen.getParent() != null) {
                 getActionBar().setSubtitle(null);
+                leaveFullscreen();
                 setContentView(connectPanel);
             }
         });
@@ -258,11 +308,15 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             setContentView(screen);
             screen.requestFocus();
+            // offers the full screen
+            invalidateOptionsMenu();
         });
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(Menu.NONE, MENU_FULLSCREEN, Menu.NONE, R.string.fullscreen)
+                .setIcon(R.drawable.ic_fullscreen).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(Menu.NONE, MENU_KEYBOARD, Menu.NONE, R.string.keyboard)
                 .setIcon(android.R.drawable.ic_menu_edit).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
         menu.add(Menu.NONE, MENU_STOP, Menu.NONE, translate("stop.session"))
@@ -277,6 +331,8 @@ public class MainActivity extends Activity {
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         final boolean idle = startButton.isEnabled();
+        // only once the assisted screen is shown
+        menu.findItem(MENU_FULLSCREEN).setVisible(!idle && screen.getParent() != null);
         menu.findItem(MENU_KEYBOARD).setVisible(!idle);
         menu.findItem(MENU_STOP).setVisible(!idle);
         menu.findItem(MENU_SETTINGS).setVisible(idle);
@@ -285,6 +341,10 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == MENU_FULLSCREEN) {
+            enterFullscreen();
+            return true;
+        }
         if (item.getItemId() == MENU_KEYBOARD) {
             screen.requestFocus();
             getSystemService(InputMethodManager.class).showSoftInput(screen, 0);
