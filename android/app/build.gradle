@@ -75,7 +75,6 @@ android {
 
 dependencies {
     implementation files('../../lib/com/dosse/upnp/WaifUPnP/1.3.3/WaifUPnP-1.3.3.jar')
-    implementation 'org.tukaani:xz:1.13'
     implementation('org.jitsi:ice4j:3.2-24-g172f341') {
         // left out of the desktop jar as well, see pom.xml
         exclude group: 'net.java.dev.jna'
