@@ -1,6 +1,9 @@
 package mpo.dayon.android;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -11,7 +14,9 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +32,7 @@ import mpo.dayon.common.error.ErrorHandler;
 import mpo.dayon.common.log.Log;
 import mpo.dayon.common.network.Token;
 import mpo.dayon.common.network.transport.SessionTransport;
+import mpo.dayon.common.security.KeystorePreparation;
 
 import static mpo.dayon.common.babylon.Babylon.translate;
 import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
@@ -40,6 +46,9 @@ public class MainActivity extends Activity {
     private static final int MENU_SETTINGS = 3;
     private static final int MENU_CAPTURE = 4;
 
+    private static final int REQUEST_LOCAL_NETWORK = 1;
+    private static final int ANDROID_17 = 37;
+
     private static final Token TOKEN = new Token(NetworkAssistantEngine.TOKEN_PARAMS);
 
     // network calls are not allowed on the UI thread
@@ -50,6 +59,8 @@ public class MainActivity extends Activity {
     private ControlEngine controlEngine;
     private AndroidClipboardHandler clipboard;
     private String publicIp;
+    // continues once the permission request is answered
+    private Runnable pendingStart;
 
     private LinearLayout connectPanel;
     private TextView status;
@@ -63,7 +74,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         // what the desktop Runner sets up before starting the assistant
         System.setProperty("dayon.application.name", "dayon_assistant");
-        System.setProperty("dayon.home", getFilesDir().getAbsolutePath());
+        final File appHomeDir = getFilesDir();
+        System.setProperty("dayon.home", appHomeDir.getAbsolutePath());
+        // the engine waits for it before accepting connections
+        KeystorePreparation.start(() -> KeystoreFactory.prepare(appHomeDir));
         // needs java.net.http (missing on Android) and is pointless on a phone
         System.setProperty("ice4j.harvest.mapping.aws.enabled", "false");
         ErrorHandler.attach(this);
@@ -96,11 +110,11 @@ public class MainActivity extends Activity {
         token.setTextIsSelectable(true);
         tokenButton = new Button(this);
         tokenButton.setText(translate("token.create.msg"));
-        tokenButton.setOnClickListener(v -> requestTokenAndStart());
+        tokenButton.setOnClickListener(v -> withLocalNetwork(this::requestTokenAndStart));
         // without token: the assisted connects directly to address and port
         startButton = new Button(this);
         startButton.setText(translate("start.session"));
-        startButton.setOnClickListener(v -> startWithoutToken());
+        startButton.setOnClickListener(v -> withLocalNetwork(this::startWithoutToken));
         status = new TextView(this);
         status.setText(translate("ready"));
         panel.addView(token);
@@ -108,6 +122,42 @@ public class MainActivity extends Activity {
         panel.addView(startButton);
         panel.addView(status);
         return panel;
+    }
+
+    /**
+     * To be asked before the engine touches the network: UPnP searches the router only once per process.
+     */
+    private void withLocalNetwork(Runnable start) {
+        if (pendingStart != null) {
+            // a second request would cancel the first one
+            return;
+        }
+        if (Build.VERSION.SDK_INT < ANDROID_17
+                || checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {
+            start.run();
+            return;
+        }
+        pendingStart = start;
+        requestPermissions(new String[]{Manifest.permission.ACCESS_LOCAL_NETWORK}, REQUEST_LOCAL_NETWORK);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_LOCAL_NETWORK || pendingStart == null) {
+            return;
+        }
+        final Runnable start = pendingStart;
+        pendingStart = null;
+        if (grantResults.length == 0) {
+            // interrupted without an answer
+            return;
+        }
+        if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            // connections over the internet still work
+            Toast.makeText(this, R.string.local_network_denied, Toast.LENGTH_LONG).show();
+        }
+        start.run();
     }
 
     private void startWithoutToken() {
@@ -336,6 +386,7 @@ public class MainActivity extends Activity {
         @Override
         public void onIOError(IOException error) {
             controlEngine.reset();
+            // TODO translate: might be a message key (version.wrong), otherwise an English text or null
             showConnectPanel(error.getMessage());
         }
 
