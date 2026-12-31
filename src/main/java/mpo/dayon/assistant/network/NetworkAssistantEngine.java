@@ -54,6 +54,10 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     private final ClipboardOwner clipboardOwner;
     private final Listeners<NetworkAssistantEngineListener> listeners = new Listeners<>();
 
+    // guards sessionRunning, and the cancelling flag against sockets opened while being stopped
+    private final Object sessionLock = new Object();
+    private boolean sessionRunning;
+
     private NetworkAssistantEngineConfiguration configuration;
     private SSLServerSocketFactory sslServerSocketFactory;
     private SSLSocketFactory sslSocketFactory;
@@ -93,8 +97,12 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
      * Called from a GUI action => do not block the AWT thread (!)
      */
     public void start(boolean compatibilityMode, Token token) {
-        if (cancelling.get() || receiver != null) {
-            return;
+        synchronized (sessionLock) {
+            if (sessionRunning) {
+                Log.warn("Session is still running, ignoring start request");
+                return;
+            }
+            sessionRunning = true;
         }
         this.token = token;
 
@@ -121,7 +129,12 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             Log.debug("Assistant pre-exit - cleaning up UPnP port: " + configuration.getPort());
             UPnP.closePortTCP(configuration.getPort());
         }
-        cancelling.set(true);
+        synchronized (sessionLock) {
+            // reset at the end of the session: without one, all later sessions would be cancelled
+            if (sessionRunning) {
+                cancelling.set(true);
+            }
+        }
         safeClose(server, connection, fileConnection);
         fireOnDisconnecting();
     }
@@ -138,6 +151,10 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         } finally {
             closeConnections();
             freeIceAgent();
+            synchronized (sessionLock) {
+                sessionRunning = false;
+                cancelling.set(false);
+            }
             fireOnReady();
         }
     }
@@ -158,7 +175,9 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
 
         try {
             prepareConnection(compatibilityMode);
+            prepareFileConnection();
             rememberMainPeerIdentity();
+            failIfCancelled();
             startFileReceiver();
             initSender(SENDER_QUEUE_SIZE);
             createInputStream();
@@ -231,6 +250,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
     private void prepareConnection(boolean compatibilityMode)
             throws NoSuchAlgorithmException, IOException, KeyManagementException, CertificateEncodingException {
         Runner.awaitKeystorePrepared();
+        failIfCancelled();
         fireOnStarting(configuration.getPort(), isOwnPortAccessible.get());
 
         if (Boolean.FALSE.equals(isOwnPortAccessible.get())) {
@@ -243,10 +263,9 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 prepareIceAgentForSession();
                 // a legacy assisted may connect before we see its status; the backlog keeps it
                 listenEarly(compatibilityMode);
+                failIfCancelled();
                 final boolean reversed = tryReverseConnection(previousIceInfo);
-                if (cancelling.get()) {
-                    throw new IOException("Cancelled");
-                }
+                failIfCancelled();
                 if (reversed || (isDatagramSessionPossible(previousIceInfo) && tryIceSession(compatibilityMode))) {
                     closeServerIfBound();
                     return;
@@ -254,10 +273,20 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
             }
         }
 
-        if (cancelling.get()) {
-            throw new IOException("Cancelled");
-        }
+        failIfCancelled();
         startAsServer(compatibilityMode);
+    }
+
+    /**
+     * To be called after opening a socket: cancel only closes those already known. Due to the common lock,
+     * either cancel sees the new socket or this method sees the cancellation.
+     */
+    private void failIfCancelled() throws IOException {
+        synchronized (sessionLock) {
+            if (cancelling.get()) {
+                throw new IOException("Cancelled");
+            }
+        }
     }
 
     private void listenEarly(boolean compatibilityMode) throws NoSuchAlgorithmException, KeyManagementException {
@@ -569,61 +598,60 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
                 && !parts[3].equals("-1");
     }
 
+    // opened on the session thread, so that cancel and the session cleanup always know the socket
+    private void prepareFileConnection() throws IOException {
+        if (isReverseConnection) {
+            // before anything triggers the TLS handshake: the assisted only responds once it has accepted both connections
+            fileConnection = connection.openFileChannel();
+        } else if (!isIceConnection) {
+            server = (SSLServerSocket) sslServerSocketFactory.createServerSocket(configuration.getPort());
+            server.setNeedClientAuth(true);
+        }
+    }
+
     private void startFileReceiver() {
+        final SessionTransport mainConnection = connection;
+        final SessionTransport reverseFileConnection = fileConnection;
+        final SSLServerSocket fileServer = server;
         fileReceiver = new Thread(new RunnableEx() {
             @Override
             protected void doRun() {
-                receiveClipboardFiles();
+                receiveClipboardFiles(mainConnection, reverseFileConnection, fileServer);
             }
         }, "FileReceiver");
         fileReceiver.start();
     }
 
-    private void receiveClipboardFiles() {
+    private void receiveClipboardFiles(SessionTransport mainConnection, SessionTransport reverseFileConnection, SSLServerSocket fileServer) {
         fileIn = null;
         Log.info(format("Dayon! file server [port:%d]", configuration.getPort()));
         try {
-            if (!establishFileConnection()) {
-                return;
-            }
-            if (!isFileConnectionBound(fileConnection)) {
+            final SessionTransport candidate = reverseFileConnection != null
+                    ? reverseFileConnection
+                    : establishFileConnection(mainConnection, fileServer);
+            if (fileReceiver != Thread.currentThread() || !isFileConnectionBound(candidate)) {
                 Log.warn("Rejecting file connection: it is not bound to the main session");
-                safeClose(fileConnection);
-                fileConnection = null;
+                safeClose(candidate);
                 return;
             }
+            fileConnection = candidate;
             initFileSender();
             createFileInputStream();
             handleIncomingClipboardFiles(fileIn, clipboardOwner);
         } catch (IOException ex) {
-            handleFileReceiverError();
+            // only wakes up the network receiver, which is the only one to clean up the session
+            Log.debug("File receiver stopped: " + ex.getMessage());
+            safeClose(mainConnection);
         }
     }
 
-    /**
-     * @return true if the file connection has been established
-     */
-    private boolean establishFileConnection() throws IOException {
+    private SessionTransport establishFileConnection(SessionTransport mainConnection, SSLServerSocket fileServer) throws IOException {
         if (isIceConnection) {
-            fileConnection = connection.openFileChannel();
-            return true;
+            return mainConnection.openFileChannel();
         }
-        if (isReverseConnection) {
-            try {
-                fileConnection = connection.openFileChannel();
-                return true;
-            } catch (IOException e) {
-                Log.warn("Unable to establish the file connection");
-                return false;
-            }
+        try (fileServer) {
+            return TcpSessionTransport.of((SSLSocket) fileServer.accept());
         }
-
-        server = (SSLServerSocket) sslServerSocketFactory.createServerSocket(configuration.getPort());
-        server.setNeedClientAuth(true);
-        fileConnection = TcpSessionTransport.of((SSLSocket) server.accept());
-        safeClose(server);
-        server = null;
-        return true;
     }
 
     private boolean handleEstablishedMessage(NetworkMessageType type) throws IOException, ClassNotFoundException {
@@ -783,6 +811,7 @@ public class NetworkAssistantEngine extends NetworkEngine implements ReConfigura
         }
 
         listen(compatibilityMode);
+        failIfCancelled();
         acceptAssistedConnection();
         if (connection == null) {
             throw new IOException("Reconnect aborted: no matching peer");
