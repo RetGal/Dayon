@@ -23,16 +23,12 @@ import static mpo.dayon.common.network.message.NetworkKeyControlMessage.KeyState
 public class ControlEngine implements AssistantFrameListener {
 	// mouse button values as defined by java.awt.event.MouseEvent
 	public static final int BUTTON1 = 1;
-
 	public static final int BUTTON2 = 2;
-
 	public static final int BUTTON3 = 3;
-
 	// java.awt.event.KeyEvent.VK_CAPS_LOCK
 	static final int VK_CAPS_LOCK = 0x14;
 
 	private final NetworkAssistantEngine network;
-
 	private final ThreadPoolExecutor executor;
 
 	public ControlEngine(NetworkAssistantEngine network) {

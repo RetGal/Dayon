@@ -26,7 +26,7 @@ class CaptureSettingsDialog extends SettingsDialog {
         super(context);
         final RadioGroup colorGroup = new RadioGroup(context);
         colors = addRadio(colorGroup, translate("colors"));
-        final RadioButton grays = addRadio(colorGroup, translate("grays") + ": " + GRAY_LEVELS.getLevels());
+        final RadioButton grays = addRadio(colorGroup, translate("grays"));
         colorGroup.check(configuration.isCaptureColors() ? colors.getId() : grays.getId());
         panel.addView(colorGroup);
 

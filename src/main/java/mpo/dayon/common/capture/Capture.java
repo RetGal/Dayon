@@ -9,7 +9,6 @@ import static java.util.Arrays.stream;
 
 public class Capture {
 	private final int id;
-
 	private boolean reset;
 
 	/**
@@ -23,13 +22,9 @@ public class Capture {
 	private final AtomicInteger merged;
 
 	private final int width;
-
 	private final int height;
-
 	private final int tWidth;
-
 	private final int tHeight;
-
 	private final CaptureTile[] dirty;
 
 	@SuppressWarnings("squid:S107")

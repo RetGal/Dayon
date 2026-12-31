@@ -8,7 +8,7 @@ public final class GuiUtilities {
     private GuiUtilities() {
     }
 
-    public static String getDefaultLookAndFeel() {
+    public static String    getDefaultLookAndFeel() {
         for (UIManager.LookAndFeelInfo lookAndFeelInfo : UIManager.getInstalledLookAndFeels()) {
             if (lookAndFeelInfo.getName().equals("Nimbus")) {
                 return lookAndFeelInfo.getClassName();
