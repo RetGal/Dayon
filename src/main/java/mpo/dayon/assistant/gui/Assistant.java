@@ -45,9 +45,7 @@ import static mpo.dayon.common.babylon.Babylon.translate;
 import static mpo.dayon.common.configuration.Configuration.DEFAULT_TOKEN_SERVER_URL;
 import static mpo.dayon.common.gui.common.ImageUtilities.createBufferedImage;
 import static mpo.dayon.common.gui.common.ImageUtilities.getOrCreateIcon;
-import static mpo.dayon.common.network.NetworkEngine.*;
 import static mpo.dayon.common.gui.common.GuiUtilities.getDefaultLookAndFeel;
-import static mpo.dayon.common.utils.SystemUtilities.*;
 
 public class Assistant implements ClipboardOwner {
 
