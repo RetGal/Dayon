@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The key identifies this installation: it must neither be uploaded nor cloned to another device -->
+<!-- Neither the key of this installation nor the credentials of the TURN servers must leave the device -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="keystore.jks" />
-        <exclude domain="file" path="keystore.jks.tmp" />
+        <exclude domain="file" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="keystore.jks" />
-        <exclude domain="file" path="keystore.jks.tmp" />
+        <exclude domain="file" path="." />
     </device-transfer>
 </data-extraction-rules>

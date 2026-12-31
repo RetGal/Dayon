@@ -195,4 +195,11 @@ public class ControlEngine implements AssistantFrameListener {
 		});
 	}
 
+	/**
+	 * Ends the thread, the engine must not be used anymore
+	 */
+	public void stop() {
+		executor.shutdown();
+	}
+
 }

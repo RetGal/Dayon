@@ -23,7 +23,6 @@ import java.util.Map;
 
 import mpo.dayon.assistant.control.ControlEngine;
 import mpo.dayon.assistant.gui.AssistantFrameListener;
-import mpo.dayon.common.capture.Capture;
 
 import static mpo.dayon.android.KeyMapping.CHAR_UNDEFINED;
 import static mpo.dayon.android.KeyMapping.VK_BACK_SPACE;
@@ -42,7 +41,6 @@ public class ScreenView extends View {
     private static final float ZOOM_THRESHOLD = 0.15f;
     private static final float SNAP_ZOOM = 1.1f;
 
-    private final Object lock = new Object();
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint pointerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix matrix = new Matrix();
@@ -53,9 +51,9 @@ public class ScreenView extends View {
     // android key code => sent key code, so that releases match their presses
     private final Map<Integer, Integer> pressedKeys = new HashMap<>();
 
+    private RemoteScreen remoteScreen;
     private AssistantFrameListener listener;
 
-    // UI thread only
     private float wheel;
     private float zoom = 1f;
     private float offsetX;
@@ -69,22 +67,12 @@ public class ScreenView extends View {
     private float longPressX;
     private float longPressY;
 
-    // de-compressor thread only
-    private byte[] buffer;
-    private int[] pixels;
-    private int bufferWidth = -1;
-    private int bufferHeight = -1;
-
-    // guarded by lock
-    private Bitmap bitmap;
-    private int mouseX = -1;
-    private int mouseY = -1;
-
     public ScreenView(Context context) {
         super(context);
         setFocusable(true);
         setFocusableInTouchMode(true);
         setBackgroundColor(Color.BLACK);
+        setKeepScreenOn(true);
         pointerPaint.setColor(Color.RED);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
@@ -152,72 +140,27 @@ public class ScreenView extends View {
         scaleGestures.setQuickScaleEnabled(false);
     }
 
-    public void setListener(AssistantFrameListener listener) {
+    /**
+     * @param listener receives the input
+     */
+    void connect(RemoteScreen remoteScreen, AssistantFrameListener listener) {
+        this.remoteScreen = remoteScreen;
         this.listener = listener;
+        remoteScreen.setChangeListener(this::postInvalidate);
     }
 
-    /**
-     * New session: the next capture is a complete one
-     */
-    public void reset() {
-        synchronized (lock) {
-            buffer = null;
-            bufferWidth = -1;
-            bufferHeight = -1;
-            bitmap = null;
-            mouseX = -1;
-        }
-        post(() -> zoom = 1f);
-        postInvalidate();
-    }
-
-    /**
-     * Called from within the de-compressor engine thread (!)
-     */
-    public void update(Capture capture) {
-        final boolean gray = capture.isGray();
-        final int width = capture.getWidth();
-        final int height = capture.getHeight();
-        synchronized (lock) {
-            buffer = capture.createScreenBuffer(buffer, bufferWidth, bufferHeight, gray ? 1 : 4);
-            bufferWidth = width;
-            bufferHeight = height;
-            if (pixels == null || pixels.length != width * height) {
-                pixels = new int[width * height];
-            }
-            if (gray) {
-                for (int i = 0; i < pixels.length; i++) {
-                    final int level = buffer[i] & 0xFF;
-                    pixels[i] = 0xFF000000 | level << 16 | level << 8 | level;
-                }
-            } else {
-                // unused, R, G, B
-                for (int i = 0, j = 0; i < pixels.length; i++, j += 4) {
-                    pixels[i] = 0xFF000000 | (buffer[j + 1] & 0xFF) << 16 | (buffer[j + 2] & 0xFF) << 8 | buffer[j + 3] & 0xFF;
-                }
-            }
-            if (bitmap == null || bitmap.getWidth() != width || bitmap.getHeight() != height) {
-                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            }
-            bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
-        }
-        postInvalidate();
-    }
-
-    /**
-     * Called from the network receiving thread (!)
-     */
-    public void setMouseLocation(int x, int y) {
-        synchronized (lock) {
-            mouseX = x;
-            mouseY = y;
-        }
-        postInvalidate();
+    void resetZoom() {
+        zoom = 1f;
+        invalidate();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        synchronized (lock) {
+        if (remoteScreen == null) {
+            return;
+        }
+        synchronized (remoteScreen) {
+            final Bitmap bitmap = remoteScreen.getBitmap();
             if (bitmap == null) {
                 return;
             }
@@ -228,8 +171,8 @@ public class ScreenView extends View {
             matrix.postTranslate(offsetX, offsetY);
             matrix.invert(inverse);
             canvas.drawBitmap(bitmap, matrix, bitmapPaint);
-            if (mouseX >= 0) {
-                final float[] pointer = {mouseX, mouseY};
+            if (remoteScreen.getMouseX() >= 0) {
+                final float[] pointer = {remoteScreen.getMouseX(), remoteScreen.getMouseY()};
                 matrix.mapPoints(pointer);
                 canvas.drawCircle(pointer[0], pointer[1], 6 * getResources().getDisplayMetrics().density, pointerPaint);
             }
