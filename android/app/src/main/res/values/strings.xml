@@ -5,4 +5,6 @@
     <string name="keyboard">Keyboard</string>
     <!-- TODO translate into de, es, fr, it, ru, sv, tr and zh, as the shared Babylon bundles -->
     <string name="local_network_denied">No access to the local network: only connections over the internet are possible.</string>
+    <!-- TODO translate into de, es, fr, it, ru, sv, tr and zh, as the shared Babylon bundles -->
+    <string name="fullscreen">Full screen</string>
 </resources>
