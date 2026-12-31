@@ -1,15 +1,8 @@
 package mpo.dayon.android;
 
-import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.Typeface;
-import android.util.TypedValue;
-import android.view.View;
-import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.ScrollView;
-import android.widget.TextView;
 
 import java.util.function.Consumer;
 
@@ -21,23 +14,16 @@ import static mpo.dayon.common.babylon.Babylon.translate;
 /**
  * Simplified version of the desktop settings: true colors or 128 gray levels, and three capture ticks.
  */
-class CaptureSettingsDialog {
+class CaptureSettingsDialog extends SettingsDialog {
     private static final Gray8Bits GRAY_LEVELS = Gray8Bits.X_128;
     // millis, from fast to slow, including the default of 200
     private static final int[] TICKS = {50, 200, 500};
 
-    private final Context context;
-    private final LinearLayout panel;
     private final RadioButton colors;
     private final RadioButton[] ticks = new RadioButton[TICKS.length];
 
     CaptureSettingsDialog(Context context, CaptureEngineConfiguration configuration) {
-        this.context = context;
-        panel = new LinearLayout(context);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        final int padding = dp(20);
-        panel.setPadding(padding, padding / 2, padding, 0);
-
+        super(context);
         final RadioGroup colorGroup = new RadioGroup(context);
         colors = addRadio(colorGroup, translate("colors"));
         final RadioButton grays = addRadio(colorGroup, translate("grays") + ": " + GRAY_LEVELS.getLevels());
@@ -66,36 +52,10 @@ class CaptureSettingsDialog {
         return nearest;
     }
 
-    private void addTitle(String text) {
-        final TextView title = new TextView(context);
-        title.setText(text);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, dp(16), 0, 0);
-        panel.addView(title);
-    }
-
-    private RadioButton addRadio(RadioGroup group, String text) {
-        final RadioButton radio = new RadioButton(context);
-        radio.setId(View.generateViewId());
-        radio.setText(text);
-        group.addView(radio);
-        return radio;
-    }
-
-    private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics());
-    }
-
     void show(Consumer<CaptureEngineConfiguration> onOk) {
-        // scrolls on small screens in landscape
-        final ScrollView scroll = new ScrollView(context);
-        scroll.addView(panel);
-        new AlertDialog.Builder(context)
-                .setTitle(translate("capture"))
-                .setView(scroll)
+        createDialog(translate("capture"))
                 .setPositiveButton(translate("ok"), (dialog, which) -> onOk.accept(
                         new CaptureEngineConfiguration(getTick(), GRAY_LEVELS, colors.isChecked())))
-                .setNegativeButton(translate("cancel"), null)
                 .show();
     }
 

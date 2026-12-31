@@ -1,6 +1,5 @@
 package mpo.dayon.common.network;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -15,7 +14,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  */
 public final class HttpUtilities {
 
-    public static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36";
+    private static final String USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0";
 
     private HttpUtilities() {
     }
@@ -44,7 +43,7 @@ public final class HttpUtilities {
             final int status = connection.getResponseCode();
             checkInterrupted();
             try (InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
-                return new Response(status, in == null ? "" : new String(readAll(in), UTF_8));
+                return new Response(status, in == null ? "" : new String(in.readAllBytes(), UTF_8));
             }
         } finally {
             connection.disconnect();
@@ -83,18 +82,8 @@ public final class HttpUtilities {
         connection.setInstanceFollowRedirects(false);
         connection.setUseCaches(false);
         connection.setRequestMethod(method);
-        connection.setRequestProperty("User-Agent", USER_AGENT);
+        connection.setRequestProperty("User-Agent", System.getProperty("dayon.user.agent", USER_AGENT));
         return connection;
-    }
-
-    private static byte[] readAll(InputStream in) throws IOException {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final byte[] buffer = new byte[4096];
-        int read;
-        while ((read = in.read(buffer)) != -1) {
-            out.write(buffer, 0, read);
-        }
-        return out.toByteArray();
     }
 
     private static void checkInterrupted() throws InterruptedException {

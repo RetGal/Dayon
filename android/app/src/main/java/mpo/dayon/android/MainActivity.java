@@ -6,7 +6,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -14,12 +13,9 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -57,10 +53,8 @@ public class MainActivity extends Activity {
     private TextView token;
     private Button tokenButton;
     private Button startButton;
-    private FrameLayout sessionPanel;
-    private ScreenView screen;
-    private KeyBar keyBar;
-    private ModifierKeys modifiers;
+    // null unless connected
+    private SessionPanel sessionPanel;
 
     private final OnBackInvokedCallback backLeavesFullscreen = this::leaveFullscreen;
     private boolean fullscreen;
@@ -71,8 +65,6 @@ public class MainActivity extends Activity {
         public void onServiceConnected(ComponentName name, IBinder service) {
             session = ((SessionService.LocalBinder) service).getService();
             session.setChangeListener(MainActivity.this::render);
-            modifiers = new ModifierKeys(session.getControlEngine(), keyBar::update);
-            screen.connect(session.getScreen(), modifiers);
             render();
         }
 
@@ -87,12 +79,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         // the default since Android 15: the soft keyboard covers the screen instead of shrinking it
         getWindow().setDecorFitsSystemWindows(false);
-        sessionPanel = createSessionPanel();
         connectPanel = createConnectPanel();
         setContentView(connectPanel);
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
             onSystemBarsChanged(insets.isVisible(WindowInsets.Type.statusBars()));
-            onKeyboardChanged(insets);
+            if (sessionPanel != null) {
+                sessionPanel.onWindowInsetsChanged(insets);
+            }
             return v.onApplyWindowInsets(insets);
         });
         bindService(new Intent(this, SessionService.class), connection, BIND_AUTO_CREATE);
@@ -101,7 +94,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (session != null) {
-            modifiers.releaseAll();
             session.setChangeListener(null);
             session.getScreen().setChangeListener(null);
         }
@@ -120,14 +112,13 @@ public class MainActivity extends Activity {
         token.setText(session.getTokenString());
         status.setText(session.getStatus());
         getActionBar().setSubtitle(session.getFingerprints());
-        if (isConnected() && sessionPanel.getParent() == null) {
-            screen.resetZoom();
-            keyBar.connect(modifiers, session.getWindowsKeyCode());
+        if (isConnected() && sessionPanel == null) {
+            sessionPanel = new SessionPanel(this, session);
             setContentView(sessionPanel);
-            screen.requestFocus();
-        } else if (!isConnected() && connectPanel.getParent() == null) {
+            sessionPanel.requestFocus();
+        } else if (!isConnected() && sessionPanel != null) {
             leaveFullscreen();
-            modifiers.releaseAll();
+            sessionPanel = null;
             setContentView(connectPanel);
         }
         invalidateOptionsMenu();
@@ -170,34 +161,6 @@ public class MainActivity extends Activity {
         } else if (systemBarsHidden) {
             // shown again by the user, not just about to be hidden
             leaveFullscreen();
-        }
-    }
-
-    /**
-     * The assisted screen, with the key bar on top of the soft keyboard as long as that is shown.
-     */
-    private FrameLayout createSessionPanel() {
-        screen = new ScreenView(this);
-        keyBar = new KeyBar(this);
-        keyBar.setVisibility(View.GONE);
-        final FrameLayout panel = new FrameLayout(this);
-        panel.addView(screen);
-        panel.addView(keyBar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, keyBar.getBarHeight(), Gravity.BOTTOM));
-        return panel;
-    }
-
-    private void onKeyboardChanged(WindowInsets insets) {
-        final boolean visible = insets.isVisible(WindowInsets.Type.ime());
-        final int height = insets.getInsets(WindowInsets.Type.ime()).bottom;
-        // in landscape the navigation bar or the camera may be at the side
-        final Insets sides = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-        keyBar.setPadding(sides.left, 0, sides.right, 0);
-        keyBar.setVisibility(visible ? View.VISIBLE : View.GONE);
-        keyBar.setTranslationY(-height);
-        screen.setCoveredHeight(visible ? height + keyBar.getBarHeight() : 0);
-        if (!visible && modifiers != null) {
-            // nobody would notice that they are still held
-            modifiers.releaseAll();
         }
     }
 
@@ -329,8 +292,7 @@ public class MainActivity extends Activity {
                 enterFullscreen();
                 return true;
             case MENU_KEYBOARD:
-                screen.requestFocus();
-                getSystemService(InputMethodManager.class).showSoftInput(screen, 0);
+                sessionPanel.showKeyboard();
                 return true;
             case MENU_SETTINGS:
                 showNetworkSettings();

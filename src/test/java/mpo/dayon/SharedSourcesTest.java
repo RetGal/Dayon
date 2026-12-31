@@ -4,8 +4,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.PathMatcher;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,9 +48,9 @@ class SharedSourcesTest {
     private static final Pattern IMPORT = Pattern.compile("^\\s*import\\s+(static\\s+)?([\\w.]+?)(\\.\\*)?\\s*;", Pattern.MULTILINE);
     private static final Pattern QUALIFIED_REFERENCE = Pattern.compile("\\bmpo\\.dayon(?:\\.\\w+)+");
 
-    private static final List<Pattern> includes = new ArrayList<>();
-    private static final List<Pattern> excludes = new ArrayList<>();
-    private static final List<Pattern> replaces = new ArrayList<>();
+    private static final List<PathMatcher> includes = new ArrayList<>();
+    private static final List<PathMatcher> excludes = new ArrayList<>();
+    private static final List<PathMatcher> replaces = new ArrayList<>();
     private static final List<String> excludePatterns = new ArrayList<>();
     // relative path -> fully qualified class name
     private static final Map<String, String> allSources = new TreeMap<>();
@@ -61,7 +63,7 @@ class SharedSourcesTest {
                 continue;
             }
             final String[] parts = entry.split("\\s+", 2);
-            final Pattern pattern = globToRegex(parts[1]);
+            final PathMatcher pattern = FileSystems.getDefault().getPathMatcher("glob:" + parts[1]);
             switch (parts[0]) {
                 case "include":
                     includes.add(pattern);
@@ -102,8 +104,8 @@ class SharedSourcesTest {
     @Test
     void everyExcludePatternMatchesASource() {
         for (String pattern : excludePatterns) {
-            final Pattern regex = globToRegex(pattern);
-            assertTrue(allSources.keySet().stream().anyMatch(path -> regex.matcher(path).matches()), "Stale pattern: " + pattern);
+            final PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
+            assertTrue(allSources.keySet().stream().anyMatch(path -> matcher.matches(Paths.get(path))), "Stale pattern: " + pattern);
         }
     }
 
@@ -172,8 +174,8 @@ class SharedSourcesTest {
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
-    private static boolean matchesAny(List<Pattern> patterns, String path) {
-        return patterns.stream().anyMatch(pattern -> pattern.matcher(path).matches());
+    private static boolean matchesAny(List<PathMatcher> patterns, String path) {
+        return patterns.stream().anyMatch(pattern -> pattern.matches(Paths.get(path)));
     }
 
     private static boolean startsWithDesktopOnlyType(String reference, Set<String> desktopOnly) {
@@ -197,26 +199,6 @@ class SharedSourcesTest {
 
     private static String read(String path) throws IOException {
         return Files.readString(SOURCES.resolve(path), UTF_8);
-    }
-
-    // ** any directories, * any characters within a name
-    static Pattern globToRegex(String glob) {
-        final StringBuilder regex = new StringBuilder();
-        for (int i = 0; i < glob.length(); i++) {
-            final char c = glob.charAt(i);
-            if (glob.startsWith("**/", i)) {
-                regex.append("(?:.*/)?");
-                i += 2;
-            } else if (glob.startsWith("**", i)) {
-                regex.append(".*");
-                i++;
-            } else if (c == '*') {
-                regex.append("[^/]*");
-            } else {
-                regex.append(Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return Pattern.compile(regex.toString());
     }
 
     // keeps the line structure, so that only code is checked
@@ -253,13 +235,5 @@ class SharedSourcesTest {
     void strippingKeepsCodeOnly() {
         assertEquals("int a = 1; \n\n\nString b = \"\"; char c = '';\n",
                 stripCommentsAndLiterals("int a = 1; // java.awt\n/* javax.swing\n */\nString b = \"java.awt \\\" x\"; char c = '\\'';\n"));
-    }
-
-    @Test
-    void globsMatchLikeAntPatterns() {
-        assertTrue(globToRegex("mpo/dayon/common/**").matcher("mpo/dayon/common/a/B.java").matches());
-        assertTrue(globToRegex("mpo/**/B.java").matcher("mpo/B.java").matches());
-        assertTrue(globToRegex("mpo/dayon/*.java").matcher("mpo/dayon/B.java").matches());
-        assertTrue(!globToRegex("mpo/dayon/*.java").matcher("mpo/dayon/a/B.java").matches());
     }
 }
