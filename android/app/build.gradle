@@ -82,6 +82,7 @@ dependencies {
         exclude group: 'com.googlecode.json-simple'
         exclude group: 'com.fasterxml.jackson.core'
     }
+    testImplementation 'junit:junit:4.13.2'
 }
 
 abstract class SyncSharedFiles extends DefaultTask {
