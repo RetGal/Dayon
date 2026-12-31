@@ -80,6 +80,7 @@ public class SessionService extends Service {
     private String error;
     private String tokenString = "";
     private String fingerprints;
+    private int windowsKeyCode = KeyMapping.VK_WINDOWS;
 
     // shared with the worker and the network receiving thread
     private volatile boolean stopRequested;
@@ -321,6 +322,13 @@ public class SessionService extends Service {
         return fingerprints;
     }
 
+    /**
+     * @return the key code of the windows key as understood by the connected assisted
+     */
+    int getWindowsKeyCode() {
+        return windowsKeyCode;
+    }
+
     RemoteScreen getScreen() {
         return screen;
     }
@@ -375,6 +383,7 @@ public class SessionService extends Service {
             }, "EngineSettingsSender").start();
             mainThread.post(() -> {
                 state = State.CONNECTED;
+                windowsKeyCode = osId == 'm' ? KeyMapping.VK_META : KeyMapping.VK_WINDOWS;
                 status = translate("connected");
                 fireOnChanged();
             });
