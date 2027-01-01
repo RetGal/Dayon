@@ -78,6 +78,7 @@ class KeyBar extends HorizontalScrollView {
         final ToggleButton button = new ToggleButton(getContext());
         button.setTextOn(label);
         button.setTextOff(label);
+        button.setText(label);
         button.setOnClickListener(v -> keyboard.toggleModifier(keyCode, false));
         button.setOnLongClickListener(v -> {
             keyboard.toggleModifier(keyCode, true);
