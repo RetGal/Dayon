@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private static final int MENU_SETTINGS = 3;
     private static final int MENU_CAPTURE = 4;
     private static final int MENU_FULLSCREEN = 5;
+    private static final int MENU_CLIPBOARD = 6;
 
     private static final int REQUEST_PERMISSIONS = 1;
     private static final int ANDROID_17 = 37;
@@ -110,7 +111,7 @@ public class MainActivity extends Activity {
         tokenButton.setEnabled(idle);
         startButton.setEnabled(idle);
         token.setText(session.getTokenString());
-        status.setText(session.getStatus());
+        status.setText(session.getStatusMessage());
         getActionBar().setSubtitle(session.getFingerprints());
         if (isConnected() && sessionPanel == null) {
             sessionPanel = new SessionPanel(this, session);
@@ -265,6 +266,8 @@ public class MainActivity extends Activity {
                 .setIcon(R.drawable.ic_fullscreen).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(Menu.NONE, MENU_KEYBOARD, Menu.NONE, translate("android.keyboard"))
                 .setIcon(R.drawable.ic_keyboard).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add(Menu.NONE, MENU_CLIPBOARD, Menu.NONE, translate("clipboard.setRemote"))
+                .setIcon(R.drawable.ic_send).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, translate("connection.network"))
                 .setIcon(R.drawable.ic_network).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(Menu.NONE, MENU_CAPTURE, Menu.NONE, translate("capture"))
@@ -279,6 +282,7 @@ public class MainActivity extends Activity {
         final boolean idle = session != null && session.getState() == SessionService.State.IDLE;
         menu.findItem(MENU_FULLSCREEN).setVisible(isConnected());
         menu.findItem(MENU_KEYBOARD).setVisible(isConnected());
+        menu.findItem(MENU_CLIPBOARD).setVisible(isConnected());
         menu.findItem(MENU_SETTINGS).setVisible(idle);
         menu.findItem(MENU_CAPTURE).setVisible(session != null);
         menu.findItem(MENU_STOP).setVisible(session != null && !idle);
@@ -293,6 +297,9 @@ public class MainActivity extends Activity {
                 return true;
             case MENU_KEYBOARD:
                 sessionPanel.showKeyboard();
+                return true;
+            case MENU_CLIPBOARD:
+                session.sendClipboard();
                 return true;
             case MENU_SETTINGS:
                 showNetworkSettings();

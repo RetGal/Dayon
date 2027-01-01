@@ -78,7 +78,7 @@ public class SessionService extends Service {
 
     private Runnable changeListener;
     private State state = State.IDLE;
-    private String status;
+    private String statusMessage;
     private String error;
     private String tokenString = "";
     private String fingerprints;
@@ -102,7 +102,7 @@ public class SessionService extends Service {
         System.setProperty("ice4j.harvest.mapping.aws.enabled", "false");
         ErrorHandler.attach(this);
 
-        status = translate("ready");
+        statusMessage = translate("ready");
         clipboard = new AndroidClipboardHandler(this);
         decompressor = new DeCompressorEngine((capture, cacheHits, compressionRatio) -> screen.update(capture));
         decompressor.start(8);
@@ -168,7 +168,7 @@ public class SessionService extends Service {
             return;
         }
         state = State.STARTING;
-        status = withToken ? translate("token.request.msg") : "";
+        statusMessage = withToken ? translate("token.request.msg") : "";
         error = null;
         stopRequested = false;
         startService(new Intent(this, SessionService.class));
@@ -215,7 +215,7 @@ public class SessionService extends Service {
             return;
         }
         stopRequested = true;
-        status = translate("stop.session") + " ...";
+        statusMessage = translate("stop.session") + " ...";
         fireOnChanged();
         worker.execute(() -> {
             if (engineRunning) {
@@ -226,7 +226,7 @@ public class SessionService extends Service {
 
     private void onEnded() {
         state = State.IDLE;
-        status = error != null ? error : translate("ready");
+        statusMessage = error != null ? error : translate("ready");
         // only valid for this session
         tokenString = "";
         fingerprints = null;
@@ -246,8 +246,8 @@ public class SessionService extends Service {
                 new Intent(this, SessionService.class).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(translate("android.appName"))
-                .setContentText(status)
+                .setContentTitle(getApplicationInfo().loadLabel(getPackageManager()).toString())
+                .setContentText(statusMessage)
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_notification),
                         translate("stop.session"), stop).build())
@@ -269,6 +269,16 @@ public class SessionService extends Service {
     void setCaptureConfiguration(CaptureEngineConfiguration configuration) {
         configuration.persist();
         worker.execute(() -> networkEngine.sendCaptureConfiguration(configuration));
+    }
+
+    /**
+     * Sends the text clipboard of the device to the assisted.
+     */
+    void sendClipboard() {
+        final String text = clipboard.getText();
+        if (text != null) {
+            worker.execute(() -> networkEngine.sendClipboardText(text));
+        }
     }
 
     private String tokenServerUrl() {
@@ -307,8 +317,8 @@ public class SessionService extends Service {
         return state;
     }
 
-    String getStatus() {
-        return status;
+    String getStatusMessage() {
+        return statusMessage;
     }
 
     /**
@@ -354,7 +364,7 @@ public class SessionService extends Service {
             mainThread.post(() -> {
                 state = State.STARTING;
                 if (!stopRequested) {
-                    status = translate("accepting", port);
+                    statusMessage = translate("accepting", port);
                 }
                 fireOnChanged();
             });
@@ -387,7 +397,7 @@ public class SessionService extends Service {
             mainThread.post(() -> {
                 state = State.CONNECTED;
                 windowsKeyCode = osId == 'm' ? KeyMapping.VK_META : KeyMapping.VK_WINDOWS;
-                status = translate("connected");
+                statusMessage = translate("connected");
                 fireOnChanged();
             });
         }

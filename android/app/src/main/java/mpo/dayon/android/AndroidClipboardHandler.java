@@ -29,6 +29,18 @@ class AndroidClipboardHandler implements ClipboardHandler {
                 .setPrimaryClip(ClipData.newPlainText("Dayon!", text)));
     }
 
+    /**
+     * @return null if the clipboard is empty or has no text
+     */
+    String getText() {
+        final ClipData clip = context.getSystemService(ClipboardManager.class).getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) {
+            return null;
+        }
+        final CharSequence text = clip.getItemAt(0).coerceToText(context);
+        return text != null && text.length() > 0 ? text.toString() : null;
+    }
+
     @Override
     public void setImage(TransferableImage image) {
         Log.warn("Clipboard images are not supported yet");
